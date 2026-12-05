@@ -90,8 +90,8 @@ Le contenu du schéma interne vit dans `ndsgpay-backend/src/lib/schema-internal.
 
 Charge le VRAI `app.html` et le VRAI `batch-payout.js` dans JSDOM, avec un faux serveur : lecture du CSV (virgule, point-virgule,
 guillemets, BOM, colonnes, 100 lignes), contrôle sans envoi, lignes prêtes / en échec, solde, envoi avec identifiant de lot,
-reprise d'un lot incomplet, double clic, coupure réseau, refus du serveur, droits (le Lecteur n'envoie rien), données hostiles
-affichées comme du texte, aucune mention du prestataire, documentation.
+reprise d'un lot incomplet, double clic, coupure réseau, refus du serveur, droits (le Lecteur contrôle mais n'envoie rien), données hostiles
+affichées comme du texte, aucune mention du prestataire, documentation, anglais (page, menu, messages, changement de langue en direct).
 
 ```
 NODE_PATH=/tmp/jsdom/node_modules node tests/batch-ui.js

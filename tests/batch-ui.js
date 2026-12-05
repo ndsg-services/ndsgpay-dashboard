@@ -29,7 +29,7 @@ const okValidate = (body) => ({ status: 200, body: { success: true, ready: true,
 const okSend = (body) => ({ status: 200, body: { success: true, batchId: body.batchId, alreadySubmitted: false, total: body.payouts.length, sent: body.payouts.length, failed: 0, notSent: 0, complete: true,
   results: body.payouts.map((_, i) => ({ index: i, payoutId: 'pid-' + i, status: 'INITIATED' })) } });
 
-function load({ role = 'MERCHANT_OWNER', validate = okValidate, send = okSend } = {}) {
+function load({ role = 'MERCHANT_OWNER', validate = okValidate, send = okSend, lang } = {}) {
   const calls = []; const errors = []; const vc = new VirtualConsole(); vc.on('jsdomError', (e) => { if (!/navigation to another Document|Not implemented/.test(e.message)) errors.push(e.message); });
   const state = { validate, send };
   const downloads = []; const blobs = [];
@@ -37,6 +37,7 @@ function load({ role = 'MERCHANT_OWNER', validate = okValidate, send = okSend } 
     url: 'https://ndsgpay.ndsgservices.com/app.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
       win.scrollTo = () => {};
+      if (lang) win.localStorage.setItem('ndsgpayDashLang', lang);
       win.matchMedia = win.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
       win.URL.createObjectURL = (b) => { blobs.push(b); return 'blob:test'; };
       win.HTMLAnchorElement.prototype.click = function () { downloads.push({ name: this.download, blob: blobs[blobs.length - 1] }); };
@@ -239,6 +240,79 @@ const VAL = /\/batch\/validate$/; const SEND = /\/batch$/;
   check('le bouton du menu ouvre bien la page « Paiement groupé »', p.$('panel-batch').classList.contains('active') && !p.$('panel-overview').classList.contains('active') && !!p.$('batch-file'));
   p = load(); await p.open();
   check('les autres pages du dashboard fonctionnent encore : « Retrait » s\'ouvre sans erreur', (() => { try { p.win.showPanel('retrait'); return p.$('panel-retrait').classList.contains('active') && !p.$('panel-batch').classList.contains('active'); } catch (e) { return false; } })() && p.errors.length === 0, p.errors.slice(0, 2));
+
+
+  // ── F ────────────────────────────────────────────────────────────────────────────────────
+  group('F. Anglais');
+  const FRENCH = /Contrôler|Envoyer|Paiement|Modèle|ligne\(s\)|Colonnes|opérateur|bénéficiaires|Nouveau fichier|en échec|prête/i;
+  check('lecture du CSV : messages en anglais (colonnes, vide, trop long, guillemet, ligne trop large)', /^Expected columns: Country, Telco/.test(Mod.buildLines('Nom,Tel\nA,B\n', 'en').error) && /Missing: country, telco/.test(Mod.buildLines('Nom,Tel\nA,B\n', 'en').error) && /Unknown: nom, tel/.test(Mod.buildLines('Nom,Tel\nA,B\n', 'en').error) && /is empty/.test(Mod.buildLines('', 'en').error) && /maximum 100 per batch/.test(Mod.buildLines(csv(101), 'en').error) && /quote is not closed/.test(Mod.buildLines(H + '\nGAB,"x\n', 'en').error) && /Line 3: too many columns \(7 instead of 6\)/.test(Mod.buildLines(H + '\n' + row(0) + '\n' + row(1) + ',extra\n', 'en').error) && /only contains the header/.test(Mod.buildLines(H + '\n', 'en').error));
+  check('sans langue précisée : français (le défaut de la page)', /^Colonnes attendues/.test(Mod.buildLines('Nom,Tel\nA,B\n').error) && /^Colonnes attendues/.test(Mod.buildLines('Nom,Tel\nA,B\n', 'de').error));
+  check('les deux langues ont exactement les mêmes textes (aucune clé oubliée)', JSON.stringify(Object.keys(Mod.texts.fr).sort()) === JSON.stringify(Object.keys(Mod.texts.en).sort()) && Object.keys(Mod.texts.fr).every((k) => Array.isArray(Mod.texts.fr[k]) ? Mod.texts.fr[k].length === Mod.texts.en[k].length : (typeof Mod.texts.fr[k] === 'string' && typeof Mod.texts.en[k] === 'string')));
+  check('mêmes variables {x} dans chaque texte français et anglais', Object.keys(Mod.texts.fr).every((k) => typeof Mod.texts.fr[k] !== 'string' || (Mod.texts.fr[k].match(/\{\w+\}/g) || []).sort().join() === (Mod.texts.en[k].match(/\{\w+\}/g) || []).sort().join()));
+  p = load({ lang: 'en' }); await p.open();
+  check('menu : « Bulk payout » (après « Withdrawal »), titre « Bulk payout »', (() => { const items = [...p.doc.querySelectorAll('.sidebar-nav .nav-item')].map((n) => norm(n.textContent)); const i = items.findIndex((x) => /^Withdrawal/.test(x)); return /Bulk payout/.test(items[i + 1]); })() && /Bulk\s+payout/.test(p.$('topbar-title').textContent), p.$('topbar-title').textContent);
+  check('page entièrement en anglais, aucun mot français', !FRENCH.test(norm(p.$('batch-mount').textContent)) && /Pay up to 100 recipients at once/.test(p.$('batch-mount').textContent) && /Expected|Columns: Country, Telco, Currency, MSISDN, Amount, Description/.test(p.$('batch-mount').textContent) && /CSV template/.test(p.$('batch-template').textContent) && p.$('batch-check').textContent === 'Check', norm(p.$('batch-mount').textContent).slice(0, 200));
+  await p.pickText(csv(3));
+  check('fichier choisi : « lot.csv: 3 line(s). Click "Check". »', /lot\.csv: 3 line\(s\)\. Click "Check"\./.test(norm(p.$('batch-mount').textContent)));
+  await p.click('batch-check');
+  check('contrôle en anglais : résumé, solde (séparateur anglais), statuts, colonnes', /3 line\(s\): 3 ready, 0 failed\./.test(p.out()) && /Balance XAF: available 97,000 XAF; this batch needs 3,060 XAF \(3,000 XAF \+ fees 60 XAF\) — sufficient\./.test(p.out()) && (p.out().match(/Ready/g) || []).length === 3 && /#OperatorNumberAmountFeeStatus/.test(p.out()) && !FRENCH.test(p.out()), p.out().slice(0, 300));
+  check('bouton « Send the 3 payments », message « All set. Nothing has been sent yet. »', /Send the 3 payments/.test(p.$('batch-send').textContent) && p.msg() === 'All set. Nothing has been sent yet.', p.msg());
+  await p.click('batch-send');
+  check('envoi en anglais : « Batch recorded. », « 3 sent, 0 failed out of 3. », statuts « Sent », colonnes, message final', /Batch recorded\./.test(p.out()) && /3 sent, 0 failed out of 3\./.test(p.out()) && (p.out().match(/Sent/g) || []).length >= 3 && /#OperatorNumberAmountStatus/.test(p.out()) && p.msg() === 'Batch sent. Follow the payments in "Transactions".' && p.$('batch-new').textContent === 'New file' && !FRENCH.test(p.out()), [p.msg(), p.out().slice(0, 200)]);
+  // échecs de ligne, solde, refus
+  p = load({ lang: 'en', validate: () => ({ status: 200, body: { success: true, ready: false, total: 2, validLines: 1, failedLines: 1, balanceOk: false, balance: [{ currency: 'XAF', count: 1, available: 97000, amount: 120000, fees: 2400, needed: 122400, ok: false, missing: 25400 }], lines: [{ index: 0, status: 'READY', errors: [], fee: 1 }, { index: 1, status: 'FAILED', errors: ['Numéro invalide : chiffres seulement.'], fee: null }] } }) });
+  await p.open(); await p.pickText(csv(2)); await p.click('batch-check');
+  check('lignes en échec et solde court en anglais ; l\'erreur du serveur reste telle quelle', /1 ready, 1 failed/.test(p.out()) && /25,400 XAF short/.test(p.out()) && /Failed/.test(p.out()) && /Numéro invalide : chiffres seulement\./.test(p.out()) && /Fix the failed lines in your file/.test(p.msg()), p.msg());
+  p = load({ lang: 'en', validate: () => ({ status: 200, body: { success: true, ready: false, total: 1, validLines: 1, failedLines: 0, balanceOk: false, balance: [{ currency: 'XAF', count: 1, available: 1, amount: 5, fees: 1, needed: 6, ok: false, missing: 5 }], lines: [{ index: 0, status: 'READY', errors: [], fee: 1 }] } }) });
+  await p.open(); await p.pickText(csv(1)); await p.click('batch-check');
+  check('solde insuffisant : message anglais', p.msg() === 'Your balance does not cover the whole batch. Nothing will be sent.', p.msg());
+  for (const [label, resp, re] of [['403', { status: 403, body: { success: false } }, /^You are not allowed to send a bulk payout\.$/], ['429', { status: 429, body: { success: false } }, /^Too many requests\. Wait a minute/], ['sans message', { status: 500, body: {} }, /^Check unavailable right now\.$/], ['réseau', 'network', /^Network error: nothing was sent\.$/]]) {
+    p = load({ lang: 'en', validate: resp }); await p.open(); await p.pickText(csv(1)); await p.click('batch-check');
+    check(`contrôle impossible (${label}) : message anglais`, re.test(p.msg()), p.msg());
+  }
+  p = load({ lang: 'en', send: { status: 500, body: {} } }); await p.open(); await p.pickText(csv(1)); await p.click('batch-check'); await p.click('batch-send');
+  check('envoi impossible sans message du serveur : texte anglais de repli', /^Sending unavailable right now\. You can try again/.test(p.msg()), p.msg());
+  p = load({ lang: 'en', send: 'network' }); await p.open(); await p.pickText(csv(1)); await p.click('batch-check'); await p.click('batch-send');
+  check('coupure pendant l\'envoi : message anglais, bouton de nouveau « Send the 1 payments »', /^Connection lost: the batch may have been recorded/.test(p.msg()) && /Send the 1 payments/.test(p.$('batch-send').textContent), [p.msg(), p.$('batch-send').textContent]);
+  let k = 0; const part = (b) => ({ status: 200, body: { success: true, batchId: b.batchId, alreadySubmitted: k++ > 0, total: 3, sent: 1, failed: 0, notSent: 2, complete: false, message: '2 ligne(s) pas encore envoyée(s) : renvoyez le même lot.', results: [{ index: 0, payoutId: 'a', status: 'INITIATED' }, { index: 1, payoutId: 'b', status: 'NOT_SENT' }, { index: 2, payoutId: 'c', status: 'NOT_SENT' }] } });
+  p = load({ lang: 'en', send: part }); await p.open(); await p.pickText(csv(3)); await p.click('batch-check'); await p.click('batch-send');
+  check('lot incomplet en anglais : « Resume sending (2 remaining) », « Not sent yet », message anglais (pas celui du serveur)', /Resume sending \(2 remaining\)/.test(p.$('batch-send').textContent) && /Not sent yet/.test(p.out()) && /1 sent, 0 failed, 2 not sent yet out of 3\./.test(p.out()) && /^Some lines have not been sent yet: resume sending/.test(p.msg()), [p.msg(), p.out().slice(0, 160)]);
+  await p.click('batch-send');
+  check('reprise en anglais : « This batch was already recorded: no payment was duplicated. »', /This batch was already recorded: no payment was duplicated\./.test(p.out()));
+  p = load({ lang: 'en', send: (b) => ({ status: 200, body: { success: true, batchId: b.batchId, alreadySubmitted: false, total: 2, sent: 1, failed: 1, notSent: 0, complete: true, results: [{ index: 0, payoutId: 'a', status: 'COMPLETED' }, { index: 1, payoutId: 'b', status: 'FAILED', error: 'Numéro invalide' }] } }) });
+  await p.open(); await p.pickText(csv(2)); await p.click('batch-check'); await p.click('batch-send');
+  check('ligne refusée en anglais : « Paid », « Failed », message « 1 line(s) refused, their amount is released… »', /Paid/.test(p.out()) && /Failed/.test(p.out()) && /Numéro invalide/.test(p.out()) && /^Batch processed: 1 line\(s\) refused, their amount is released\./.test(p.msg()), p.msg());
+  p = load({ lang: 'en', role: 'MERCHANT_VIEWER' }); await p.open();
+  check('Lecteur en anglais : explication en anglais', /^Your role lets you view this page, but not send a bulk payout\.$/.test(norm(p.$('batch-denied').textContent)));
+  p = load({ lang: 'en' }); await p.open(); await p.pickText('Nom,Tel\nA,B\n');
+  check('fichier aux mauvaises colonnes en anglais : message anglais', /^Expected columns: Country, Telco/.test(p.msg()) && p.$('batch-check').disabled === true, p.msg());
+  p = load({ lang: 'en' }); await p.open(); await p.pickText('x'.repeat(300 * 1024));
+  check('fichier trop gros en anglais : « File too large. »', p.msg() === 'File too large.', p.msg());
+  // changement de langue en direct
+  p = load(); await p.open();
+  check('par défaut : français', /Payez jusqu'à 100 bénéficiaires/.test(p.$('batch-mount').textContent) && p.$('batch-check').textContent === 'Contrôler');
+  await p.pickText(csv(3)); await p.click('batch-check');
+  const idBefore = p.last(VAL).body.payouts; const linesBefore = JSON.stringify(idBefore);
+  p.win.dashSetLang('en'); await flush();
+  check('passage en anglais : page, fichier, tableau, solde, bouton, message tous retraduits', p.$('batch-check').textContent === 'Check' && /lot\.csv: 3 line\(s\)/.test(norm(p.$('batch-mount').textContent)) && /3 line\(s\): 3 ready/.test(p.out()) && /Balance XAF: available 97,000 XAF/.test(p.out()) && /Send the 3 payments/.test(p.$('batch-send').textContent) && p.msg() === 'All set. Nothing has been sent yet.' && !FRENCH.test(norm(p.$('batch-mount').textContent) + p.out() + p.msg()) && /Bulk\s+payout/.test(p.$('topbar-title').textContent), p.out().slice(0, 200));
+  check('le menu change aussi (« Bulk payout »)', /Bulk payout/.test(norm(p.$('nav-batch').textContent)));
+  check('rien n\'est perdu : pas de nouvel appel réseau, « Check » toujours actif, même contrôle', p.count(VAL) === 1 && p.$('batch-check').disabled === false && p.visible('batch-send'));
+  await p.click('batch-send'); const sentEn = p.last(SEND);
+  check('envoi après le changement de langue : mêmes lignes qu\'au contrôle, batchId valide, résultat en anglais', JSON.stringify(sentEn.body.payouts) === linesBefore && /^dash-/.test(sentEn.body.batchId) && /Batch recorded\./.test(p.out()) && /Batch sent\./.test(p.msg()));
+  p.win.dashSetLang('fr'); await flush();
+  check('retour au français : résultat, message, bouton « Nouveau fichier » retraduits ; même résultat', /Lot enregistré\./.test(p.out()) && /3 envoyé\(s\), 0 en échec sur 3\./.test(p.out()) && /^Lot envoyé\./.test(p.msg()) && p.$('batch-new').textContent === 'Nouveau fichier' && p.count(SEND) === 1);
+  // changement de langue pendant un lot incomplet : la reprise garde le même batchId
+  k = 0; p = load({ send: part }); await p.open(); await p.pickText(csv(3)); await p.click('batch-check'); await p.click('batch-send'); const first = p.last(SEND).body.batchId;
+  p.win.dashSetLang('en'); await flush();
+  check('lot incomplet puis changement de langue : « Resume sending (2 remaining) », message anglais', /Resume sending \(2 remaining\)/.test(p.$('batch-send').textContent) && /^Some lines have not been sent yet/.test(p.msg()), p.msg());
+  await p.click('batch-send');
+  check('reprise après changement de langue : même batchId', p.calls.filter((c) => SEND.test(c.url))[1].body.batchId === first);
+  // message du serveur : affiché tel quel, aussi après changement de langue
+  p = load({ validate: { status: 500, body: { success: false, error: 'Erreur lors du contrôle du lot' } } }); await p.open(); await p.pickText(csv(1)); await p.click('batch-check');
+  check('message d\'erreur du serveur : affiché tel quel dans la langue du serveur', p.msg() === 'Erreur lors du contrôle du lot');
+  p.win.dashSetLang('en'); await flush();
+  check('et il reste affiché après changement de langue', p.msg() === 'Erreur lors du contrôle du lot');
+  check('anglais : toujours aucune mention du prestataire, aucun innerHTML', !/pawa/i.test(JSON.stringify(Mod.texts)) && !/innerHTML/.test(BATCH));
 
   const bad = groups.filter((g) => g.fails.length);
   groups.forEach((g) => log((g.fails.length ? '✗ ' : '✓ ') + g.n + `  (${g.pass}/${g.pass + g.fails.length})`));

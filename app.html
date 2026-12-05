@@ -754,7 +754,7 @@
       </button>
       <button class="nav-item" onclick="showPanel('batch')" id="nav-batch">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        <span>Paiement groupé</span>
+        <span data-i18n="nav-batch">Paiement groupé</span>
       </button>
       <button class="nav-item" onclick="showPanel('analytics')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
@@ -1620,6 +1620,7 @@
     "nav-transactions": "Transactions",
     "nav-withdrawals": "Banque",
         "nav-retrait": "Retrait",
+    "nav-batch": "Paiement groupé",
     "nav-analytics": "Analytics",
     "nav-apikeys": "Clés API",
     "nav-docs": "Documentation",
@@ -1683,6 +1684,7 @@
     "nav-transactions": "Transactions",
     "nav-withdrawals": "Bank",
         "nav-retrait": "Withdrawal",
+    "nav-batch": "Bulk payout",
     "nav-analytics": "Analytics",
     "nav-apikeys": "API Keys",
     "nav-docs": "Documentation",
@@ -1755,6 +1757,7 @@
     if (titleEl && activePanel && PANEL_TITLES[lang]) {
       titleEl.innerHTML = PANEL_TITLES[lang][activePanel] || PANEL_TITLES['fr'][activePanel];
     }
+    if (batchPage) batchPage.refresh();
     document.getElementById('dash-lang-fr').classList.toggle('active', lang === 'fr');
     document.getElementById('dash-lang-en').classList.toggle('active', lang === 'en');
   }
@@ -1793,11 +1796,10 @@
     try { return ['MERCHANT_OWNER', 'MERCHANT_ADMIN', 'MERCHANT'].includes((JSON.parse(sessionStorage.getItem('ndsgpay_user') || '{}')).role); }
     catch (_) { return false; }
   }
-  let batchMounted = false;
+  var batchPage = null;   // var : lu aussi par dashApplyLang, qui peut s'exécuter avant cette ligne
   function loadBatchPanel() {
-    if (batchMounted || !window.NDSGBatch) return;
-    batchMounted = true;
-    NDSGBatch.mount(document.getElementById('batch-mount'), { api: API, getToken: () => jwtToken, apiFetch, canSend: canSendBatch });
+    if (batchPage || !window.NDSGBatch) return;
+    batchPage = NDSGBatch.mount(document.getElementById('batch-mount'), { api: API, getToken: () => jwtToken, apiFetch, canSend: canSendBatch, lang: () => dashLang });
   }
 
   // Seules les personnes autorisées à gérer le compte peuvent renvoyer (le serveur le contrôle aussi)
