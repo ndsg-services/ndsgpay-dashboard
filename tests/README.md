@@ -83,3 +83,17 @@ effacé à la déconnexion) et absence de tout texte du schéma interne dans un 
 NODE_PATH=/tmp/jsdom/node_modules node tests/schema-ui.js
 ```
 Le contenu du schéma interne vit dans `ndsgpay-backend/src/lib/schema-internal.js` (jamais dans ce dépôt).
+
+---
+
+# Test de la page « Paiement groupé » (`batch-ui.js`)
+
+Charge le VRAI `app.html` et le VRAI `batch-payout.js` dans JSDOM, avec un faux serveur : lecture du CSV (virgule, point-virgule,
+guillemets, BOM, colonnes, 100 lignes), contrôle sans envoi, lignes prêtes / en échec, solde, envoi avec identifiant de lot,
+reprise d'un lot incomplet, double clic, coupure réseau, refus du serveur, droits (le Lecteur n'envoie rien), données hostiles
+affichées comme du texte, aucune mention du prestataire, documentation.
+
+```
+NODE_PATH=/tmp/jsdom/node_modules node tests/batch-ui.js
+```
+Le contrat avec le serveur (`POST /api/pay/payouts/batch` et `/validate`) est décrit dans `ndsgpay-backend/src/controllers/payout-batch.controller.js`.

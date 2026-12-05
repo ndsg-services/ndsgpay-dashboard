@@ -228,6 +228,50 @@ body { overflow-y: auto !important; }
 
           <div class="endpoint-card">
             <div class="endpoint-bar">
+              <span class="method-badge post">POST</span>
+              <span class="endpoint-path">/api/pay/payouts/batch</span>
+              <span class="endpoint-desc">Payer jusqu'à 100 bénéficiaires en une fois</span>
+            </div>
+            <div class="endpoint-body">
+              <pre><span class="c-purple">const</span> res = <span class="c-purple">await</span> fetch(<span class="c-green">"https://ndsgpay-backend.vercel.app/api/pay/payouts/batch"</span>, {
+  method: <span class="c-green">"POST"</span>,
+  headers: {
+    <span class="c-green">"Authorization"</span>: <span class="c-green">`Bearer ${votre_sk_live_xxx}`</span>,
+    <span class="c-green">"Content-Type"</span>: <span class="c-green">"application/json"</span>
+  },
+  body: JSON.stringify({
+    batchId: <span class="c-green">"paie-2026-12-A"</span>,           <span class="c-gray2">// obligatoire : un identifiant unique par lot (8 à 64 car. : lettres, chiffres, - et _)</span>
+    payouts: [
+      { correspondent: <span class="c-green">"AIRTEL_GAB"</span>, msisdn: <span class="c-green">"24174709401"</span>, amount: <span class="c-green">"10000"</span>, description: <span class="c-green">"Salaire decembre"</span> },
+      { correspondent: <span class="c-green">"MOOV_GAB"</span>,   msisdn: <span class="c-green">"24162000000"</span>, amount: <span class="c-green">"25000"</span> }
+      <span class="c-gray2">// ... 100 lignes au maximum ; currency (XAF par défaut) et description facultatives</span>
+    ]
+  })
+});
+<span class="c-purple">const</span> data = <span class="c-purple">await</span> res.json();
+
+<span class="c-gray2">// Réponse 200</span>
+<span class="c-gray2">// { "success": true, "batchId": "paie-2026-12-A", "total": 2, "sent": 2, "failed": 0, "notSent": 0, "complete": true,</span>
+<span class="c-gray2">//   "results": [ { "index": 0, "payoutId": "...", "status": "INITIATED" }, ... ] }</span>
+<span class="c-gray2">//</span>
+<span class="c-gray2">// Un lot s'envoie en entier ou pas du tout : si une ligne est invalide, ou si le solde (montants + frais NDSGPay de tout le lot)</span>
+<span class="c-gray2">// ne suffit pas, rien n'est envoyé :</span>
+<span class="c-gray2">// 400  { "success": false, "error": "Lot refusé : ... Rien n'a été envoyé.", "lines": [ { "index": 1, "status": "FAILED", "errors": ["..."] } ] }</span>
+<span class="c-gray2">//</span>
+<span class="c-gray2">// Chaque ligne est ensuite un paiement ordinaire : suivez-la avec GET /api/payouts/:payoutId, notifications webhook comprises.</span>
+<span class="c-gray2">// Une ligne refusée par l'opérateur passe en FAILED et son montant est libéré ; les autres lignes ne sont pas touchées.</span>
+<span class="c-gray2">//</span>
+<span class="c-gray2">// Répéter la requête est sans risque : le même batchId ne paie jamais deux fois ("alreadySubmitted": true).</span>
+<span class="c-gray2">// Si "complete" vaut false (lignes "NOT_SENT"), renvoyez le MÊME lot avec le MÊME batchId pour terminer l'envoi.</span>
+<span class="c-gray2">// Réutiliser un batchId avec un contenu différent : 409.   Plus de 100 lignes : 400.</span>
+<span class="c-gray2">//</span>
+<span class="c-gray2">// Pour contrôler un lot sans rien envoyer : POST /api/pay/payouts/batch/validate (même corps, batchId facultatif).</span>
+<span class="c-gray2">// Réponse : "ready", et pour chaque ligne "READY" ou "FAILED" avec ses erreurs, ses frais, et le solde nécessaire.</span></pre>
+            </div>
+          </div>
+
+          <div class="endpoint-card">
+            <div class="endpoint-bar">
               <span class="method-badge get">GET</span>
               <span class="endpoint-path">/api/deposits/:depositId</span>
               <span class="endpoint-desc">Statut d'une collecte</span>
