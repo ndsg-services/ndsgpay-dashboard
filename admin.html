@@ -291,6 +291,7 @@
 </div>
 
 <script src="synoptique.js"></script>
+<script src="admin-reset.js"></script>
 <script>
   const API = 'https://ndsgpay-backend.vercel.app/api';
   const ADMIN_SESSION_TTL = 8 * 60 * 60 * 1000; // 8 heures en ms
@@ -939,6 +940,7 @@
       <div class="detail-row"><span class="detail-label">Dépôts</span><span class="detail-value">${m._count.deposits}</span></div>
       <div class="detail-row"><span class="detail-label">Payouts</span><span class="detail-value">${m._count.payouts}</span></div>
       <div class="detail-row"><span class="detail-label">Inscrit le</span><span class="detail-value">${new Date(m.createdAt).toLocaleDateString('fr-FR')}</span></div>
+      <div id="user-resets" style="margin-top:16px;padding:14px;background:#f8f9fa;border-radius:10px;border:1px solid var(--border)"></div>
       <div style="margin-top:16px;padding:14px;background:var(--blue-light);border-radius:10px;border:1px solid var(--blue-mid)">
         <div style="font-size:12px;font-weight:500;color:var(--blue);margin-bottom:12px">💰 Taux de frais personnalisés</div>
         <div style="display:flex;gap:10px">
@@ -1032,6 +1034,11 @@
     actionBtn.onclick = () => toggleMerchant(m.id, !m.isActive);
 
     document.getElementById('modal').style.display = 'flex';
+
+    // Accès au dashboard : réinitialisation des mots de passe (admin-reset.js)
+    if (window.NDSGAdminReset) {
+      NDSGAdminReset.render(document.getElementById('user-resets'), m, { api: API, getAdminKey: () => adminKey, confirm: (msg) => confirm(msg) });
+    }
 
     // Charger les exceptions de taux
     loadCorrespondentFees(m.id);
@@ -1427,6 +1434,8 @@
   function closeModal() {
     document.getElementById('modal').style.display = 'none';
     selectedMerchant = null;
+    const ur = document.getElementById('user-resets');
+    if (ur) ur.textContent = '';   // un mot de passe temporaire affiché disparaît avec la fiche
   }
 
   async function toggleMerchant(id, activate) {

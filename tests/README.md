@@ -97,3 +97,20 @@ affichées comme du texte, aucune mention du prestataire, documentation, anglais
 NODE_PATH=/tmp/jsdom/node_modules node tests/batch-ui.js
 ```
 Le contrat avec le serveur (`POST /api/pay/payouts/batch` et `/validate`) est décrit dans `ndsgpay-backend/src/controllers/payout-batch.controller.js`.
+
+---
+
+# Test de la réinitialisation du mot de passe (`app.html`, `password-change.js`, `admin-reset.js`, `admin.html`)
+
+`tests/reset-ui.js` charge le VRAI `app.html` dans JSDOM, avec un faux serveur : l'écran « Choisissez un nouveau mot de passe »
+(affiché seulement quand le mot de passe est temporaire, rien d'autre ne se charge avant), contrôles avant envoi, envoi et
+nouveau jeton, refus du serveur / panne réseau / double validation, reprise après un refus `403 PASSWORD_CHANGE_REQUIRED`,
+déconnexion, français / anglais en direct. Côté admin : la section « Accès au dashboard » de la fiche marchand (un bouton par
+utilisateur, confirmation, mot de passe affiché une seule fois, copie, masquage, erreurs) et son câblage dans `admin.html`.
+Sécurité : textes hostiles affichés comme du texte, aucun mot de passe gardé dans le navigateur.
+
+```
+NODE_PATH=/tmp/jsdom/node_modules node tests/reset-ui.js
+```
+Le serveur correspondant est `ndsgpay-backend/tests/reset-suite.js`. Un seul mutant survit et il est équivalent : retirer la
+garde « envoi en cours » de `admin-reset.js` ne change rien, le bouton étant déjà grisé pendant l'appel.

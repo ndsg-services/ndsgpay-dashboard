@@ -1383,8 +1383,11 @@
   </main>
 </div><!-- /app -->
 
+<div id="pwd-force-mount"></div>
+
 <script src="/vendor/qrcode-generator.js"></script>
 <script src="/batch-payout.js"></script>
+<script src="/password-change.js"></script>
 <script>
   // ── PANELS ─────────────────────────────────────────────────
   const API = 'https://ndsgpay-backend.vercel.app/api';
@@ -1425,9 +1428,43 @@
       goToLogin('expired');
       throw new Error('Session expirée');
     }
+    // Mot de passe temporaire pas encore changé : le serveur refuse tout, on montre l'écran de changement
+    if (res.status === 403) {
+      let code = null;
+      try { code = (await res.clone().json()).code; } catch (_) { /* pas du JSON : rien à faire */ }
+      if (code === 'PASSWORD_CHANGE_REQUIRED') {
+        showForcedPasswordChange();
+        const err = new Error('Mot de passe à changer');
+        err.pwdRequired = true;
+        throw err;
+      }
+    }
     return res;
   }
-  window.addEventListener('DOMContentLoaded', async () => {
+  // Mot de passe temporaire (réinitialisé par l'admin) : écran obligatoire avant tout le reste
+  var pwdPage = null;   // var : lu aussi par dashApplyLang
+  function showForcedPasswordChange() {
+    if (!window.NDSGPwd) return;
+    if (!pwdPage) pwdPage = NDSGPwd.mount(document.getElementById('pwd-force-mount'), {
+      api: API, getToken: () => jwtToken, apiFetch, lang: () => dashLang, onDone: finishForcedPasswordChange, onLogout: doLogout
+    });
+    pwdPage.show();
+  }
+  async function finishForcedPasswordChange(newToken) {
+    jwtToken = newToken;   // le serveur a rendu un jeton libre : l'ancien reste bloqué
+    sessionStorage.setItem('ndsgpay_jwt', newToken);
+    try {
+      const u = JSON.parse(sessionStorage.getItem('ndsgpay_user') || '{}');
+      u.mustChangePassword = false;
+      sessionStorage.setItem('ndsgpay_user', JSON.stringify(u));
+    } catch (_) { /* stockage indisponible */ }
+    await startApp();
+  }
+  function cachedUserMustChangePassword() {
+    try { return !!window.NDSGPwd && NDSGPwd.needsChange(JSON.parse(sessionStorage.getItem('ndsgpay_user') || '{}')); } catch (_) { return false; }
+  }
+
+  async function startApp() {
     if (jwtToken) {
       // Toujours recharger les données fraîches depuis le backend
       try {
@@ -1439,18 +1476,22 @@
           // Mettre à jour le sessionStorage avec les données fraîches
           sessionStorage.setItem('ndsgpay_merchant', JSON.stringify(data.merchant));
           sessionStorage.setItem('ndsgpay_user', JSON.stringify(data.user));
+          if (window.NDSGPwd && NDSGPwd.needsChange(data.user)) { showForcedPasswordChange(); return; }
           loadApp(data);
         } else {
           // Token expiré — retour au login
           doLogout();
         }
       } catch (err) {
+        if (err && err.pwdRequired) return;   // l'écran de changement est déjà affiché
+        if (cachedUserMustChangePassword()) { showForcedPasswordChange(); return; }
         loadApp(); // Fallback sur les données en cache
       }
     } else {
       goToLogin();
     }
-  });
+  }
+  window.addEventListener('DOMContentLoaded', startApp);
 
   // ── PANELS ──────────────────────────────────────────────────
   const PANEL_TITLES = {
@@ -1758,6 +1799,7 @@
       titleEl.innerHTML = PANEL_TITLES[lang][activePanel] || PANEL_TITLES['fr'][activePanel];
     }
     if (batchPage) batchPage.refresh();
+    if (pwdPage) pwdPage.refresh();
     document.getElementById('dash-lang-fr').classList.toggle('active', lang === 'fr');
     document.getElementById('dash-lang-en').classList.toggle('active', lang === 'en');
   }
