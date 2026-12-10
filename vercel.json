@@ -9,7 +9,13 @@
       ]
     },
     {
-      "source": "/(app|admin|pos|invite).html",
+      "source": "/",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+      ]
+    },
+    {
+      "source": "/(index|app|admin|pos|invite).html",
       "headers": [
         { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
       ]

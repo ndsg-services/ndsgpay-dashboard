@@ -119,8 +119,8 @@ garde « envoi en cours » de `admin-reset.js` ne change rien, le bouton étant 
 
 `tests/headers.js` lit `vercel.json` et simule la correspondance des règles page par page : toutes les pages (et les scripts)
 reçoivent `nosniff`, `Referrer-Policy` et `Permissions-Policy` (caméra, micro, localisation coupés) ; `app`, `admin`, `pos` et
-`invite` reçoivent en plus `X-Frame-Options: SAMEORIGIN` ; `canope.html` (page de paiement publique, possiblement affichée dans
-le site vitrine) n'est pas bloquée ; aucun autre réglage dans le fichier. Cinq mutants tués.
+`invite` reçoivent en plus `X-Frame-Options: SAMEORIGIN` (ainsi que `index.html` et l'adresse « / », la page de connexion) ; `canope.html` (page de paiement publique, possiblement affichée dans
+le site vitrine) n'est pas bloquée ; aucun autre réglage dans le fichier. Sept mutants tués.
 ```
 node tests/headers.js
 ```

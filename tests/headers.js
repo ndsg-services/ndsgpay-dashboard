@@ -25,7 +25,11 @@ for (const p of pages) {
   check(`${p} : Referrer-Policy`, h['referrer-policy'] === 'strict-origin-when-cross-origin', h['referrer-policy']);
   check(`${p} : Permissions-Policy coupe caméra, micro, localisation`, /camera=\(\)/.test(h['permissions-policy'] || '') && /microphone=\(\)/.test(h['permissions-policy'] || '') && /geolocation=\(\)/.test(h['permissions-policy'] || ''), h['permissions-policy']);
 }
-for (const p of ['app.html', 'admin.html', 'pos.html', 'invite.html']) check(`${p} : X-Frame-Options SAMEORIGIN`, headersFor('/' + p)['x-frame-options'] === 'SAMEORIGIN', headersFor('/' + p)['x-frame-options']);
+for (const p of ['index.html', 'app.html', 'admin.html', 'pos.html', 'invite.html']) check(`${p} : X-Frame-Options SAMEORIGIN`, headersFor('/' + p)['x-frame-options'] === 'SAMEORIGIN', headersFor('/' + p)['x-frame-options']);
+// La page de connexion est servie à l'adresse « / » (sans nom de fichier) : c'est celle que le visiteur ouvre en premier
+{ const h = headersFor('/');
+  check('« / » (page de connexion) : nosniff, Referrer-Policy, Permissions-Policy', h['x-content-type-options'] === 'nosniff' && h['referrer-policy'] === 'strict-origin-when-cross-origin' && /camera=\(\)/.test(h['permissions-policy'] || ''), h);
+  check('« / » (page de connexion) : X-Frame-Options SAMEORIGIN', h['x-frame-options'] === 'SAMEORIGIN', h['x-frame-options']); }
 check('canope.html : pas de X-Frame-Options', !('x-frame-options' in headersFor('/canope.html')), headersFor('/canope.html')['x-frame-options']);
 check('les scripts (.js) reçoivent nosniff', headersFor('/password-change.js')['x-content-type-options'] === 'nosniff');
 check('vercel.json ne contient que « headers »', Object.keys(cfg).join(',') === 'headers', Object.keys(cfg));
