@@ -114,3 +114,14 @@ NODE_PATH=/tmp/jsdom/node_modules node tests/reset-ui.js
 ```
 Le serveur correspondant est `ndsgpay-backend/tests/reset-suite.js`. Un seul mutant survit et il est équivalent : retirer la
 garde « envoi en cours » de `admin-reset.js` ne change rien, le bouton étant déjà grisé pendant l'appel.
+
+## En-têtes de sécurité (`vercel.json`)
+
+`tests/headers.js` lit `vercel.json` et simule la correspondance des règles page par page : toutes les pages (et les scripts)
+reçoivent `nosniff`, `Referrer-Policy` et `Permissions-Policy` (caméra, micro, localisation coupés) ; `app`, `admin`, `pos` et
+`invite` reçoivent en plus `X-Frame-Options: SAMEORIGIN` ; `canope.html` (page de paiement publique, possiblement affichée dans
+le site vitrine) n'est pas bloquée ; aucun autre réglage dans le fichier. Cinq mutants tués.
+```
+node tests/headers.js
+```
+La `Content-Security-Policy` n'est pas posée : les pages contiennent du script écrit dans le HTML, il faut un chantier à part.
