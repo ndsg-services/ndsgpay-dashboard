@@ -1403,6 +1403,17 @@
       .replace(/'/g, '&#x27;');
   }
 
+  // Alias court : TOUT texte venant de l'API (nom, e-mail, banque, numéro…) passe par esc() avant d'entrer dans du HTML.
+  const esc = escapeHtml;
+
+  // Cellule de CSV : toujours entre guillemets. Un texte qui commence par = @ (ou + / - sans être un vrai nombre ou numéro) est neutralisé
+  // par une apostrophe, pour qu'Excel/Sheets ne l'exécute jamais comme une formule. Nombres négatifs et « +241… » restent intacts.
+  function csvCell(v) {
+    let s = v == null ? '' : String(v);
+    if (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-][0-9][0-9\s().,-]*$/.test(s))) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+
   let jwtToken = sessionStorage.getItem('ndsgpay_jwt') || null;
 
   // Point d'entrée unique des redirections (la valeur par défaut est la vraie navigation)
@@ -2175,7 +2186,7 @@
         if (volEl) volEl.innerHTML = currencies.map(cur => {
           const b = bbc[cur]; if (!b) return '';
           const amt = fmtMoney(b.depositVolume + b.payoutVolume, cur);
-          return `<div style="font-size:${currencies.length > 2 ? '16px' : '20px'};line-height:1.5">${amt} <span style="font-size:11px;color:var(--text-muted)">${cur}</span></div>`;
+          return `<div style="font-size:${currencies.length > 2 ? '16px' : '20px'};line-height:1.5">${amt} <span style="font-size:11px;color:var(--text-muted)">${esc(cur)}</span></div>`;
         }).join('');
       } else {
         const cur = currencies[0] || 'XAF';
@@ -2190,7 +2201,7 @@
         const makeMulti = (field) => currencies.map(cur => {
           const b = bbc[cur]; if (!b) return '';
           const amt = new Intl.NumberFormat('fr-FR').format(Math.round(b[field] || 0));
-          return `<div style="font-size:${currencies.length > 2 ? '16px' : '20px'};line-height:1.5">${amt} <span style="font-size:11px;color:var(--text-muted)">${cur}</span></div>`;
+          return `<div style="font-size:${currencies.length > 2 ? '16px' : '20px'};line-height:1.5">${amt} <span style="font-size:11px;color:var(--text-muted)">${esc(cur)}</span></div>`;
         }).join('');
         const dEl = document.getElementById('kpi-deposit-vol'); if (dEl) dEl.innerHTML = makeMulti('depositVolume');
         const pEl = document.getElementById('kpi-payout-vol');  if (pEl) pEl.innerHTML = makeMulti('payoutVolume');
@@ -2242,8 +2253,8 @@
     return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(dec ? Number(amount) : Math.round(amount));
   }
   function formatAmount(amount, currency) {
-    if (!amount || amount === 0) return `0 ${currency}`;
-    return fmtMoney(amount, currency) + ` ${currency}`;
+    if (!amount || amount === 0) return `0 ${esc(currency)}`;
+    return fmtMoney(amount, currency) + ` ${esc(currency)}`;
   }
 
   function renderMultiCurrencyBalances(balancesByCurrency, currencies, balancesByCorrespondent, correspondents) {
@@ -2257,7 +2268,7 @@
           const b = balancesByCurrency[cur];
           if (!b) return '';
           const amt = fmtMoney(b.availableBalance, cur);
-          return `<div style="font-size:${currencies.length > 2 ? '16px' : '20px'};line-height:1.5">${amt} <span style="font-size:11px;color:var(--text-muted)">${cur}</span></div>`;
+          return `<div style="font-size:${currencies.length > 2 ? '16px' : '20px'};line-height:1.5">${amt} <span style="font-size:11px;color:var(--text-muted)">${esc(cur)}</span></div>`;
         }).join('');
       } else {
         const cur = currencies[0] || 'XAF';
@@ -2303,7 +2314,7 @@
               const b = balancesByCurrency[cur];
               if (!b) return '';
               return `<tr>
-                <td style="font-weight:600">${cur}</td>
+                <td style="font-weight:600">${esc(cur)}</td>
                 <td>${formatAmount(b.depositVolume, cur)}</td>
                 <td>${formatAmount(b.payoutVolume, cur)}</td>
                 <td style="color:var(--warning)">${formatAmount(b.fees, cur)}</td>
@@ -2349,9 +2360,9 @@
               const b = balancesByCorrespondent[corr];
               if (!b) return '';
               return `<tr>
-                <td>${b.flag} ${b.country}</td>
-                <td class="td-mono" style="font-size:11px">${b.correspondent}</td>
-                <td style="font-weight:500">${b.currency}</td>
+                <td>${esc(b.flag)} ${esc(b.country)}</td>
+                <td class="td-mono" style="font-size:11px">${esc(b.correspondent)}</td>
+                <td style="font-weight:500">${esc(b.currency)}</td>
                 <td>${formatAmount(b.depositVolume, b.currency)}</td>
                 <td>${formatAmount(b.payoutVolume, b.currency)}</td>
                 <td style="color:var(--warning)">${formatAmount(b.fees, b.currency)}</td>
@@ -2387,8 +2398,8 @@
       const rate = f.total > 0 ? ((f.failed / f.total) * 100).toFixed(1) : '0.0';
       const color = parseFloat(rate) > 20 ? 'var(--danger)' : parseFloat(rate) > 10 ? 'var(--warning)' : 'var(--success)';
       return `<tr>
-        <td>${f.flag || '🌍'} ${f.country}</td>
-        <td class="td-mono" style="font-size:11px">${f.correspondent}</td>
+        <td>${esc(f.flag || '🌍')} ${esc(f.country)}</td>
+        <td class="td-mono" style="font-size:11px">${esc(f.correspondent)}</td>
         <td>${f.total}</td>
         <td style="color:var(--success)">${f.completed}</td>
         <td style="color:var(--danger)">${f.failed}</td>
@@ -2480,9 +2491,9 @@
         <tbody>
           ${all.map(tx => `<tr>
             <td>${tx.type === 'deposit' ? '📥' : '📤'} ${tx.type === 'deposit' ? (lang === 'en' ? 'Collection' : 'Collecte') : 'Payout'}</td>
-            <td style="font-size:11px;color:var(--text-muted)">${tx.correspondent || '—'}</td>
-            <td style="font-size:11px">${tx.msisdn || '—'}</td>
-            <td style="font-weight:500">${new Intl.NumberFormat('fr-FR').format(tx.amount)} ${tx.currency || 'XAF'}</td>
+            <td style="font-size:11px;color:var(--text-muted)">${esc(tx.correspondent || '—')}</td>
+            <td style="font-size:11px">${esc(tx.msisdn || '—')}</td>
+            <td style="font-weight:500">${new Intl.NumberFormat('fr-FR').format(tx.amount)} ${esc(tx.currency || 'XAF')}</td>
             <td>${statusBadge(tx.status)}</td>
             <td style="font-size:11px;color:var(--text-muted)">${new Date(tx.createdAt).toLocaleDateString('fr-FR')} ${new Date(tx.createdAt).toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'})}</td>
           </tr>`).join('')}
@@ -2544,10 +2555,10 @@
       <tr>
         <td class="td-mono">${tx.type === 'deposit' ? tx.depositId?.slice(0,8) : tx.payoutId?.slice(0,8)}...</td>
         <td>${txType}</td>
-        <td>${tx.correspondent || '—'}</td>
-        <td>${tx.msisdn}</td>
-        <td style="font-weight:500">${new Intl.NumberFormat('fr-FR').format(Math.round(tx.amount))} ${tx.currency || 'XAF'}</td>
-        <td><span class="badge ${tx.status.toLowerCase()}">${tx.status}</span></td>
+        <td>${esc(tx.correspondent || '—')}</td>
+        <td>${esc(tx.msisdn)}</td>
+        <td style="font-weight:500">${new Intl.NumberFormat('fr-FR').format(Math.round(tx.amount))} ${esc(tx.currency || 'XAF')}</td>
+        <td><span class="badge ${esc(tx.status.toLowerCase())}">${esc(tx.status)}</span></td>
         <td class="td-muted">${new Date(tx.createdAt).toLocaleDateString('fr-FR')}</td>
       </tr>`;
     }).join('');
@@ -2664,12 +2675,12 @@
       return `
       <tr>
         <td class="td-muted">${new Date(e.createdAt).toLocaleDateString('fr-FR')} ${new Date(e.createdAt).toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'})}</td>
-        <td>${country}</td>
-        <td>${e.correspondent}</td>
-        <td>${label}</td>
-        <td style="font-weight:500;color:${amountColor}">${e.amount > 0 ? '+' : ''}${new Intl.NumberFormat('fr-FR').format(Math.round(e.amount))} ${e.currency}</td>
+        <td>${esc(country)}</td>
+        <td>${esc(e.correspondent)}</td>
+        <td>${esc(label)}</td>
+        <td style="font-weight:500;color:${amountColor}">${e.amount > 0 ? '+' : ''}${new Intl.NumberFormat('fr-FR').format(Math.round(e.amount))} ${esc(e.currency)}</td>
         <td class="td-muted">${escapeHtml(e.description)}</td>
-        <td style="font-weight:500">${new Intl.NumberFormat('fr-FR').format(Math.round(e.balanceAfter))} ${e.currency}</td>
+        <td style="font-weight:500">${new Intl.NumberFormat('fr-FR').format(Math.round(e.balanceAfter))} ${esc(e.currency)}</td>
       </tr>`;
     }).join('');
 
@@ -2728,7 +2739,7 @@
         e.balanceAfter
       ]);
 
-      const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const csv = [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
       const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2829,11 +2840,11 @@
 
     const rows = withdrawals.map(w => `
       <tr>
-        <td class="td-mono">${w.id.slice(0,8)}...</td>
+        <td class="td-mono">${esc(w.id.slice(0,8))}...</td>
         <td style="font-weight:500">${formatXAF(w.amount)} XAF</td>
-        <td>${w.bankName}</td>
-        <td class="td-muted">${w.accountName}</td>
-        <td class="td-muted">${w.accountNumber}</td>
+        <td>${esc(w.bankName)}</td>
+        <td class="td-muted">${esc(w.accountName)}</td>
+        <td class="td-muted">${esc(w.accountNumber)}</td>
         <td><span class="badge ${statusClass[w.status]}">${statusLabel[w.status]}</span></td>
         <td class="td-muted">${new Date(w.requestedAt).toLocaleDateString('fr-FR')}</td>
         ${w.executedAt ? `<td class="td-muted">${new Date(w.executedAt).toLocaleDateString('fr-FR')}</td>` : '<td class="td-muted">—</td>'}
@@ -2882,16 +2893,16 @@
         return;
       }
       list.innerHTML = data.balances.map(b => `
-        <div onclick="selectCorrespondent('${b.correspondent}','${b.currency}',${b.availableBalance})"
+        <div onclick="selectCorrespondent(${esc(JSON.stringify(b.correspondent))},${esc(JSON.stringify(b.currency))},${Number(b.availableBalance) || 0})"
           style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border:1.5px solid var(--border);border-radius:10px;margin-bottom:8px;cursor:pointer;transition:border-color .15s,background .15s"
           onmouseover="this.style.borderColor='var(--blue)';this.style.background='var(--blue-light)'"
           onmouseout="this.style.borderColor='var(--border)';this.style.background='transparent'">
           <div>
-            <div style="font-size:13px;font-weight:600">${b.correspondent}</div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${b.currency}</div>
+            <div style="font-size:13px;font-weight:600">${esc(b.correspondent)}</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${esc(b.currency)}</div>
           </div>
           <div style="text-align:right">
-            <div style="font-size:15px;font-weight:700;color:var(--success)">${fmtMoney(b.availableBalance, b.currency)} ${b.currency}</div>
+            <div style="font-size:15px;font-weight:700;color:var(--success)">${fmtMoney(b.availableBalance, b.currency)} ${esc(b.currency)}</div>
             <div style="font-size:11px;color:var(--text-muted)">disponible</div>
           </div>
         </div>`).join('');
@@ -2907,7 +2918,7 @@
     document.getElementById('wd-step1').style.display = 'none';
     document.getElementById('wd-step2').style.display = 'block';
     document.getElementById('wd-corr-summary').innerHTML =
-      `💡 Virement depuis <strong>${corr}</strong> — Solde disponible : <strong>${new Intl.NumberFormat('fr-FR').format(balance)} ${currency}</strong>`;
+      `💡 Virement depuis <strong>${esc(corr)}</strong> — Solde disponible : <strong>${new Intl.NumberFormat('fr-FR').format(balance)} ${esc(currency)}</strong>`;
     document.getElementById('wd-amount').value = '';
     document.getElementById('wd-amount-hint').textContent = `Maximum : ${new Intl.NumberFormat('fr-FR').format(balance)} ${currency}`;
     document.getElementById('withdrawal-form-result').style.display = 'none';
@@ -3029,7 +3040,7 @@ let retraitBalancesByCurrency = {};  // soldes disponibles par devise (statistiq
           if (currencies.length > 1) {
             balEl.innerHTML = currencies.map(cur => {
               const b = bbc[cur]; if (!b) return '';
-              return `<div style="font-size:20px;line-height:1.5">${fmtMoney(b.availableBalance, cur)} <span style="font-size:11px;color:var(--text-muted)">${cur}</span></div>`;
+              return `<div style="font-size:20px;line-height:1.5">${fmtMoney(b.availableBalance, cur)} <span style="font-size:11px;color:var(--text-muted)">${esc(cur)}</span></div>`;
             }).join('');
           } else {
             const b = bbc[currencies[0]];
@@ -3051,8 +3062,8 @@ let retraitBalancesByCurrency = {};  // soldes disponibles par devise (statistiq
               ${s.correspondents.map(corr => {
                 const b = s.balancesByCorrespondent[corr]; if (!b) return '';
                 return `<tr>
-                  <td style="padding:10px 20px;font-size:13px">${b.flag} ${b.country}</td>
-                  <td style="padding:10px 0;font-size:11px;font-family:monospace;color:var(--text-muted)">${b.correspondent}</td>
+                  <td style="padding:10px 20px;font-size:13px">${esc(b.flag)} ${esc(b.country)}</td>
+                  <td style="padding:10px 0;font-size:11px;font-family:monospace;color:var(--text-muted)">${esc(b.correspondent)}</td>
                   <td style="padding:10px 20px;font-size:13px;font-weight:600;color:var(--success);text-align:right">${formatAmount(b.availableBalance, b.currency)}</td>
                 </tr>`;
               }).join('')}
@@ -3320,7 +3331,7 @@ let retraitBalancesByCurrency = {};  // soldes disponibles par devise (statistiq
       w.failureCode || '',
       new Date(w.createdAt).toLocaleDateString('fr-FR') + ' ' + new Date(w.createdAt).toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'})
     ]);
-    const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const csv = [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -3377,7 +3388,7 @@ let retraitBalancesByCurrency = {};  // soldes disponibles par devise (statistiq
         ];
       });
 
-      const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const csv = [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
       const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
       const url  = URL.createObjectURL(blob);
       const a    = document.createElement('a');
@@ -3413,8 +3424,8 @@ let retraitBalancesByCurrency = {};  // soldes disponibles par devise (statistiq
               <th></th>
             </tr></thead><tbody>
             ${data.members.map(m => `<tr>
-              <td style="padding:8px 0;font-size:13px;font-weight:500">${m.name || '-'}</td>
-              <td style="padding:8px 0;font-size:12px;color:var(--text-muted)">${m.email}</td>
+              <td style="padding:8px 0;font-size:13px;font-weight:500">${esc(m.name || '-')}</td>
+              <td style="padding:8px 0;font-size:12px;color:var(--text-muted)">${esc(m.email)}</td>
               <td style="padding:8px 0"><span style="background:${roleBg(m.role)};color:${roleColor(m.role)};padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600">${roleLabel(m.role)}</span></td>
               <td style="padding:8px 0;text-align:right">${!['MERCHANT_OWNER','MERCHANT'].includes(m.role) ? `<button class="btn-sm" onclick="removeMember('${m.id}')" style="font-size:11px;color:var(--danger)">x Retirer</button>` : ''}</td>
             </tr>`).join('')}
@@ -3431,8 +3442,8 @@ let retraitBalancesByCurrency = {};  // soldes disponibles par devise (statistiq
           list.innerHTML = data.invites.map(inv => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
               <div>
-                <div style="font-size:13px;font-weight:500">${inv.name || inv.email}</div>
-                <div style="font-size:11px;color:var(--text-muted)">${inv.email} - ${roleLabel(inv.role)}</div>
+                <div style="font-size:13px;font-weight:500">${esc(inv.name || inv.email)}</div>
+                <div style="font-size:11px;color:var(--text-muted)">${esc(inv.email)} - ${roleLabel(inv.role)}</div>
               </div>
               <button class="btn-sm" onclick="cancelInvite('${inv.id}')" style="font-size:11px;color:var(--danger)">x Annuler</button>
             </div>`).join('');
@@ -3723,8 +3734,8 @@ let retraitBalancesByCurrency = {};  // soldes disponibles par devise (statistiq
       const fmt = n => new Intl.NumberFormat('fr-FR').format(Math.round(n));
       const cur = data.transactions[0]?.currency || 'XAF';
       sum.innerHTML = `
-        <span>📥 Encaissé : <strong style="color:var(--success)">${fmt(data.summary.totalCollect)} ${cur}</strong></span>
-        <span>📤 Envoyé : <strong style="color:var(--warning)">${fmt(data.summary.totalPayout)} ${cur}</strong></span>
+        <span>📥 Encaissé : <strong style="color:var(--success)">${fmt(data.summary.totalCollect)} ${esc(cur)}</strong></span>
+        <span>📤 Envoyé : <strong style="color:var(--warning)">${fmt(data.summary.totalPayout)} ${esc(cur)}</strong></span>
         <span style="color:var(--text-muted)">${data.summary.count} transaction${data.summary.count > 1 ? 's' : ''}</span>`;
 
       if (data.transactions.length === 0) {
@@ -3752,9 +3763,9 @@ let retraitBalancesByCurrency = {};  // soldes disponibles par devise (statistiq
             return `<tr>
               <td style="padding:8px 0;font-size:11px;color:var(--text-muted)">${date} ${time}</td>
               <td style="padding:8px 0;font-size:13px">${icon}</td>
-              <td style="padding:8px 0;font-size:12px;font-family:monospace">${tx.msisdn}</td>
-              <td style="padding:8px 0;font-size:11px;color:var(--text-muted)">${tx.correspondent}</td>
-              <td style="padding:8px 0;font-size:13px;font-weight:600;text-align:right">${fmt(tx.amount)} ${tx.currency}</td>
+              <td style="padding:8px 0;font-size:12px;font-family:monospace">${esc(tx.msisdn)}</td>
+              <td style="padding:8px 0;font-size:11px;color:var(--text-muted)">${esc(tx.correspondent)}</td>
+              <td style="padding:8px 0;font-size:13px;font-weight:600;text-align:right">${fmt(tx.amount)} ${esc(tx.currency)}</td>
               <td style="padding:8px 0;text-align:center;font-size:15px;color:${sColor}">${sIcon}</td>
             </tr>`;
           }).join('')}
@@ -3784,7 +3795,7 @@ let retraitBalancesByCurrency = {};  // soldes disponibles par devise (statistiq
         tx.depositId || tx.payoutId || tx.id
       ];
     });
-    const csv  = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv  = [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');

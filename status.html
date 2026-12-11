@@ -226,7 +226,7 @@
       document.getElementById('global-dot').className = 'status-dot dot-down';
       document.getElementById('global-status').textContent = 'API inaccessible';
       document.getElementById('operators-card').innerHTML =
-        '<div class="card-row" style="color:var(--danger);justify-content:center">Erreur : ' + err.message + '</div>';
+        '<div class="card-row" style="color:var(--danger);justify-content:center">Erreur : ' + String(err && err.message || err).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) + '</div>';
     }
 
     btn.innerHTML = '🔄 Actualiser';

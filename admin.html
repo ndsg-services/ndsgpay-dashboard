@@ -570,7 +570,7 @@
         w.note || ''
       ];
     });
-    const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
@@ -763,7 +763,7 @@
       ];
     });
 
-    const csv = [headers, ...rows].map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+    const csv = [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1092,7 +1092,7 @@
             ${f.depositFee !== null ? 'Collecte: <strong>' + (f.depositFee * 100).toFixed(2) + '%</strong>' : ''}
             ${f.payoutFee  !== null ? ' · Payout: <strong>' + (f.payoutFee  * 100).toFixed(2) + '%</strong>' : ''}
           </span>
-          <button onclick="deleteCorrespondentFee('${merchantId}', '${esc(f.correspondent)}')"
+          <button onclick="deleteCorrespondentFee(${esc(JSON.stringify(merchantId))}, ${esc(JSON.stringify(f.correspondent))})"
             style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px;padding:0 4px" title="Supprimer">×</button>
         </div>
       `).join('');
@@ -1216,7 +1216,7 @@
             date, l.triggeredBy, l.totalChecked, l.totalFixed,
             f.id, f.type, f.oldStatus, f.newStatus,
             f.amount, f.currency, f.correspondent
-          ].join(','));
+          ].map(csvCell).join(','));
         });
       });
 
@@ -1257,6 +1257,14 @@
 
   // Alias court : TOUT texte venant de l'API (nom, e-mail, banque, message d'erreur…) passe par esc() avant d'entrer dans du HTML.
   const esc = escWh;
+
+  // Cellule de CSV : toujours entre guillemets. Un texte qui commence par = @ (ou + / - sans être un vrai nombre ou numéro) est neutralisé
+  // par une apostrophe, pour qu'Excel/Sheets ne l'exécute jamais comme une formule. Nombres négatifs et « +241… » restent intacts.
+  function csvCell(v) {
+    let s = v == null ? '' : String(v);
+    if (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-][0-9][0-9\s().,-]*$/.test(s))) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
 
   function fillWebhookMerchantFilter() {
     const sel = document.getElementById('wh-merchant');
@@ -1398,7 +1406,7 @@
       new Date(l.createdAt).toLocaleDateString('fr-FR') + ' ' + new Date(l.createdAt).toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'}),
       l.action, l.targetName || '', l.detail || ''
     ]);
-    const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const csv = [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url;

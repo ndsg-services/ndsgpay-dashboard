@@ -136,3 +136,35 @@ piégé n'est créé et que le code ne s'exécute pas. Neuf mutants tués (un `e
 NODE_PATH=/tmp/jsdom/node_modules node tests/xss-admin.js
 ```
 Règle de la page : tout texte venant de l'API passe par `esc()` avant d'entrer dans du HTML.
+
+## Textes piégés dans la page marchand (`xss-app.js`)
+
+Un employé à droits limités (caissier, Lecteur), une personne invitée ou un appel d'API peut placer du code dans un nom, un e-mail, un numéro
+de payeur, une banque ou une devise ; le propriétaire ouvre ensuite sa page. Ce test charge le vrai `app.html` et lui envoie des données
+piégées : équipe, invitations, transactions (accueil et liste), historique d'une caisse, virements, relevé, soldes, cartes de l'accueil et
+des analyses, panneau retrait. Il vérifie que le texte s'affiche tel quel, qu'aucun élément piégé n'est créé, que le code ne s'exécute pas,
+et qu'un texte ne peut pas « sortir » d'un `onclick="f('…')"` (la valeur y est passée en JSON). 44 vérifications ; 17 mutants tués (un `esc()`
+retiré à la fois, dont les 7 emplacements de la devise). Pour tester une autre version du fichier : `APP_HTML=/chemin/app.html`.
+```
+NODE_PATH=/tmp/jsdom/node_modules node tests/xss-app.js
+```
+
+## Textes piégés dans les pages publiques (`xss-public.js`)
+
+`invite.html` (lien d'invitation : nom du commerce, rôle, e-mail venus du serveur) et `status.html` (message d'erreur réseau) sont ouvertes
+sans connexion. Le test vérifie qu'un texte piégé s'affiche comme texte, qu'un vrai message reste identique (noms et rôle en gras) et que le
+jeton du lien est encodé dans la requête. Variables : `INVITE_HTML`, `STATUS_HTML`.
+```
+NODE_PATH=/tmp/jsdom/node_modules node tests/xss-public.js
+```
+
+## Exports CSV et formules Excel (`csv-formules.js`)
+
+Un nom de banque comme `=HYPERLINK("http://…")` ou `+cmd|…` est exécuté comme formule quand l'équipe ouvre l'export dans Excel ou Google
+Sheets. Les deux pages ont une fonction `csvCell` : un texte qui commence par `=`, `@`, tabulation, retour chariot, ou par `+` / `-` sans être
+un vrai nombre ou numéro, reçoit une apostrophe ; les montants négatifs et les numéros `+241…` restent intacts. Le test vérifie la fonction,
+CHAQUE export réel (8) avec des données piégées, et qu'aucun constructeur CSV n'oublie `csvCell`. 44 vérifications ; 14 mutants tués.
+Variables : `APP_HTML`, `ADMIN_HTML`.
+```
+NODE_PATH=/tmp/jsdom/node_modules node tests/csv-formules.js
+```

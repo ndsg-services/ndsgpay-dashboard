@@ -151,15 +151,20 @@
     document.getElementById('inv-btn').disabled = true;
   } else {
     // Charger les infos de l'invitation
-    fetch(`${API}/team/invite-info?token=${token}`)
+    fetch(`${API}/team/invite-info?token=${encodeURIComponent(token)}`)
       .then(r => r.json())
       .then(data => {
         if (data.success) {
-          document.getElementById('invite-info').innerHTML =
-            `Vous êtes invité(e) à rejoindre <strong>${data.merchantName}</strong> en tant que <strong>${data.role}</strong>.`;
+          // Les valeurs viennent du serveur : on les place comme TEXTE (jamais comme HTML).
+          const info = document.getElementById('invite-info');
+          const strong = (txt) => { const el = document.createElement('strong'); el.textContent = String(txt == null ? '' : txt); return el; };
+          info.textContent = '';
+          info.append('Vous êtes invité(e) à rejoindre ', strong(data.merchantName), ' en tant que ', strong(data.role), '.');
           if (data.email) {
-            document.getElementById('invite-info').innerHTML +=
-              `<br/><span style="font-size:12px;color:var(--text-muted)">${data.email}</span>`;
+            const em = document.createElement('span');
+            em.style.fontSize = '12px'; em.style.color = 'var(--text-muted)';
+            em.textContent = String(data.email);
+            info.append(document.createElement('br'), em);
           }
         } else {
           document.getElementById('invite-info').textContent = data.error || 'Invitation invalide ou expirée.';
