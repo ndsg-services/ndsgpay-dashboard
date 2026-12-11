@@ -125,3 +125,14 @@ le site vitrine) n'est pas bloquée ; aucun autre réglage dans le fichier. Sept
 node tests/headers.js
 ```
 La `Content-Security-Policy` n'est pas posée : les pages contiennent du script écrit dans le HTML, il faut un chantier à part.
+
+## Textes piégés dans la page admin (`xss-admin.js`)
+
+L'inscription d'un marchand est publique : un nom de société, un e-mail, un nom de banque… peuvent contenir du code. Ce test charge le
+vrai `admin.html` et envoie des données piégées (`<img src=x onerror=…>`) à chaque liste (marchands, fiche marchand, virements,
+transactions, journal d'audit, soldes, wallets, webhooks, messages d'erreur). Il vérifie que le texte s'affiche tel quel, qu'aucun élément
+piégé n'est créé et que le code ne s'exécute pas. Neuf mutants tués (un `esc()` retiré à la fois, plus `esc()` neutralisé).
+```
+NODE_PATH=/tmp/jsdom/node_modules node tests/xss-admin.js
+```
+Règle de la page : tout texte venant de l'API passe par `esc()` avant d'entrer dans du HTML.
