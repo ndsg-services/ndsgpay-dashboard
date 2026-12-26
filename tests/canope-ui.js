@@ -52,7 +52,7 @@ function load({ pending = null, cfg = {} } = {}) {
   return { win, doc, $, shown, type, click, pick, poll, calls, timers, config, activeTimers, visibleStep, advance: (ms) => { now += ms; }, now: () => now };
 }
 async function toOffer(opts) { const p = load(opts); p.type('serial', '12345'); await p.click('btn-lookup'); return p; }
-async function toWait(opts, months = 3, op = 'MOOV_GAB', phone = '062709401') {
+async function toWait(opts, months = 3, op = 'MOOV_GAB', phone = '062123456') {
   const p = await toOffer(opts); p.pick(`input[name=months][value="${months}"]`); p.pick(`input[name=operator][value="${op}"]`); p.type('msisdn', phone); await p.click('btn-pay'); return p;
 }
 const PAID = { status: 200, body: { success: true, state: 'PAID', serial: '12345', vehicle: 'Toyota Hilux – GA 1234 AB', months: 3, amount: 200, previousExpiry: '2026-12-02T10:00:00.000Z', newExpiry: '2027-03-02T10:00:00.000Z', message: 'Abonnement prolongé de 3 mois.' } };
@@ -98,30 +98,30 @@ const PENDING = (m) => ({ status: 200, body: { success: true, state: 'PENDING', 
   p = await toOffer(); p.pick('input[name=months][value="6"]');
   check('6 mois : total 300 FCFA et bouton « Payer 300 FCFA »', /300/.test(p.$('total').textContent) && /Payer 300/.test(p.$('btn-pay').textContent), p.$('btn-pay').textContent);
   check('l\'option choisie est mise en évidence', p.doc.querySelector('input[value="6"]').parentElement.classList.contains('selected') && !p.doc.querySelector('input[value="3"]').parentElement.classList.contains('selected'));
-  p.type('msisdn', '062709401'); check('numéro en 06… : Moov présélectionné', p.doc.querySelector('input[name=operator]:checked').value === 'MOOV_GAB');
+  p.type('msisdn', '062123456'); check('numéro en 06… : Moov présélectionné', p.doc.querySelector('input[name=operator]:checked').value === 'MOOV_GAB');
   check('…le bouton « Payer » devient actif', p.$('btn-pay').disabled === false);
   p = await toOffer(); p.type('msisdn', '077000000'); check('numéro en 07… : Airtel présélectionné', p.doc.querySelector('input[name=operator]:checked').value === 'AIRTEL_GAB');
-  p = await toOffer(); p.pick('input[name=operator][value="AIRTEL_GAB"]'); p.type('msisdn', '062709401');
+  p = await toOffer(); p.pick('input[name=operator][value="AIRTEL_GAB"]'); p.type('msisdn', '062123456');
   check('un choix explicite du client n\'est pas écrasé par la devinette', p.doc.querySelector('input[name=operator]:checked').value === 'AIRTEL_GAB');
   p = await toOffer(); p.pick('input[name=operator][value="MOOV_GAB"]'); p.type('msisdn', '123'); check('numéro trop court : « Payer » reste désactivé', p.$('btn-pay').disabled === true);
 
   group('D. Lancement du paiement');
-  p = await toWait(undefined, 6, 'MOOV_GAB', '062 70 94 01');
+  p = await toWait(undefined, 6, 'MOOV_GAB', '062 12 34 56');
   const payCall = p.calls.find((c) => /\/pay$/.test(c.url));
-  check('requête de paiement : numéro de série, durée, opérateur, numéro tel que saisi', payCall && payCall.method === 'POST' && JSON.stringify(payCall.body) === JSON.stringify({ serial: '12345', months: 6, correspondent: 'MOOV_GAB', msisdn: '062 70 94 01' }), payCall && payCall.body);
+  check('requête de paiement : numéro de série, durée, opérateur, numéro tel que saisi', payCall && payCall.method === 'POST' && JSON.stringify(payCall.body) === JSON.stringify({ serial: '12345', months: 6, correspondent: 'MOOV_GAB', msisdn: '062 12 34 56' }), payCall && payCall.body);
   check('la page n\'envoie JAMAIS de montant ni de prix', payCall && !('amount' in payCall.body) && !('price' in payCall.body) && !('currency' in payCall.body));
   check('étape d\'attente affichée', JSON.stringify(p.visibleStep()) === '["step-wait"]');
   check('suivi mémorisé pour une reprise (identifiant du paiement)', JSON.parse(p.win.sessionStorage.getItem('canope.pending')).depositId === 'dep-1');
   check('consultation toutes les 3 s + compte à rebours chaque seconde', p.timers.some((t) => t.active && t.ms === 3000) && p.timers.some((t) => t.active && t.ms === 1000));
   check('compte à rebours démarré à 2:00', p.$('countdown').textContent === '2:00', p.$('countdown').textContent);
-  p = await toOffer({ cfg: { pay: { status: 400, body: { success: false, error: 'Numéro invalide. Exemple : 062 70 94 01' } } } }); p.pick('input[name=operator][value="MOOV_GAB"]'); p.type('msisdn', '0627094'); p.type('msisdn', '062709401'); await p.click('btn-pay');
+  p = await toOffer({ cfg: { pay: { status: 400, body: { success: false, error: 'Numéro invalide. Exemple : 062 00 00 00' } } } }); p.pick('input[name=operator][value="MOOV_GAB"]'); p.type('msisdn', '0621234'); p.type('msisdn', '062123456'); await p.click('btn-pay');
   check('refus du serveur : message affiché, on reste sur l\'étape durée', /Numéro invalide/.test(p.$('offer-error').textContent) && JSON.stringify(p.visibleStep()) === '["step-offer"]');
   check('…et le bouton « Payer » redevient utilisable', p.$('btn-pay').disabled === false && /Payer 200/.test(p.$('btn-pay').textContent), p.$('btn-pay').textContent);
   check('…rien n\'est mémorisé pour la reprise', p.win.sessionStorage.getItem('canope.pending') === null);
   p = await toOffer({ cfg: { pay: { status: 409, body: { success: false, error: 'Un paiement est déjà en cours pour ce boîtier.' } } } }); p.pick('input[name=operator][value="AIRTEL_GAB"]'); p.type('msisdn', '077000000'); await p.click('btn-pay');
   check('paiement déjà en cours : message du serveur affiché', /déjà en cours/.test(p.$('offer-error').textContent));
 
-  p = await toOffer(); p.pick('input[name=operator][value="MOOV_GAB"]'); p.type('msisdn', '062709401'); p.$('btn-pay').click();
+  p = await toOffer(); p.pick('input[name=operator][value="MOOV_GAB"]'); p.type('msisdn', '062123456'); p.$('btn-pay').click();
   check('pendant l\'envoi : « Payer » désactivé et libellé « Envoi en cours… »', p.$('btn-pay').disabled === true && /Envoi en cours/.test(p.$('btn-pay').textContent), p.$('btn-pay').textContent);
   p.$('btn-pay').click(); await flush(); check('un second clic pendant l\'envoi ne lance pas un second paiement', p.calls.filter((c) => /\/pay$/.test(c.url)).length === 1, p.calls.length);
   p = load(); p.type('serial', '12345'); p.$('btn-lookup').click(); check('pendant la vérification : bouton désactivé « Vérification… »', p.$('btn-lookup').disabled === true && /Vérification/.test(p.$('btn-lookup').textContent)); await flush();
@@ -162,7 +162,7 @@ const PENDING = (m) => ({ status: 200, body: { success: true, state: 'PENDING', 
   p = load({ pending: '{pas du json' }); check('suivi illisible : ignoré sans erreur', JSON.stringify(p.visibleStep()) === '["step-serial"]');
 
   group('G. Espace Canopé (liste des renouvellements)');
-  const rows = [{ createdAt: '2026-11-20T10:05:00.000Z', serial: '12345', vehicle: evil, months: 3, amount: 200, correspondent: 'MOOV_GAB', payerLast4: '9401', status: 'APPLIED', newExpiry: '2027-03-02T10:00:00.000Z', emailSent: true },
+  const rows = [{ createdAt: '2026-11-20T10:05:00.000Z', serial: '12345', vehicle: evil, months: 3, amount: 200, correspondent: 'MOOV_GAB', payerLast4: '3456', status: 'APPLIED', newExpiry: '2027-03-02T10:00:00.000Z', emailSent: true },
     { createdAt: '2026-11-20T09:00:00.000Z', serial: '34567', vehicle: 'Renault Duster – GA 3456 EF', months: 1, amount: 100, correspondent: 'AIRTEL_GAB', payerLast4: '7700', status: 'PENDING', newExpiry: null, emailSent: false },
     { createdAt: '2026-11-19T09:00:00.000Z', serial: '23456', vehicle: null, months: 12, amount: 500, correspondent: 'AIRTEL_GAB', payerLast4: null, status: 'FAILED', newExpiry: null, emailSent: false }];
   p = load({ cfg: { renewals: rows } });
@@ -175,7 +175,7 @@ const PENDING = (m) => ({ status: 200, body: { success: true, state: 'PENDING', 
   check('le code part dans l\'en-tête Authorization (jamais dans l\'adresse)', rc.headers.Authorization === 'Bearer code-ok' && !/code-ok/.test(rc.url), rc);
   check('bon code : liste affichée avec 3 lignes', !p.$('admin-list').classList.contains('hidden') && p.doc.querySelectorAll('#admin-rows tr').length === 3 && p.$('admin-login').classList.contains('hidden'));
   const cells = [...p.doc.querySelectorAll('#admin-rows tr')[0].children].map((c) => c.textContent);
-  check('1re ligne : boîtier, durée, montant, opérateur, payeur, statut, échéance, e-mail', cells[1] === '12345' && cells[3] === '3 mois' && /200/.test(cells[4]) && cells[5] === 'Moov' && cells[6] === '•••• 9401' && cells[7] === 'Prolongé' && cells[8] === '02/03/2027' && cells[9] === 'Envoyé', cells);
+  check('1re ligne : boîtier, durée, montant, opérateur, payeur, statut, échéance, e-mail', cells[1] === '12345' && cells[3] === '3 mois' && /200/.test(cells[4]) && cells[5] === 'Moov' && cells[6] === '•••• 3456' && cells[7] === 'Prolongé' && cells[8] === '02/03/2027' && cells[9] === 'Envoyé', cells);
   check('véhicule hostile dans le tableau : texte seulement, aucun élément injecté', cells[2] === evil && p.doc.querySelectorAll('#admin-rows img, #admin-rows script').length === 0 && !p.win.__pwned);
   check('statuts colorés : Prolongé, En attente, Échoué', [...p.doc.querySelectorAll('#admin-rows tr')].map((tr) => tr.children[7].textContent).join('|') === 'Prolongé|En attente|Échoué' && p.doc.querySelector('#admin-rows tr:nth-child(2) td:nth-child(8)').className === 'st-PENDING');
   check('véhicule absent : tiret', p.doc.querySelectorAll('#admin-rows tr')[2].children[2].textContent === '—');
@@ -187,12 +187,12 @@ const PENDING = (m) => ({ status: 200, body: { success: true, state: 'PENDING', 
   check('le code n\'est stocké nulle part (ni session, ni stockage local)', p.win.sessionStorage.length === 0 && p.win.localStorage.length === 0);
 
   group('G2. Colonne « Payeur » : formats reçus');
-  const payerRows = [9401, '7700', 'abc', '12345', '', null, undefined, evil, '12 3', '9401 '].map((v, i) => ({ createdAt: '2026-11-20T10:0' + i + ':00.000Z', serial: '12345', vehicle: 'V', months: 1, amount: 100, correspondent: 'AIRTEL_GAB', status: 'APPLIED', newExpiry: null, emailSent: false, payerLast4: v }));
+  const payerRows = [3456, '7700', 'abc', '12345', '', null, undefined, evil, '12 3', '3456 '].map((v, i) => ({ createdAt: '2026-11-20T10:0' + i + ':00.000Z', serial: '12345', vehicle: 'V', months: 1, amount: 100, correspondent: 'AIRTEL_GAB', status: 'APPLIED', newExpiry: null, emailSent: false, payerLast4: v }));
   p = load({ cfg: { renewals: payerRows } }); await p.click('btn-admin-toggle'); p.$('admin-code').value = 'code-ok'; await p.click('btn-admin-load');
   const shownPayers = [...p.doc.querySelectorAll('#admin-rows tr')].map((tr) => tr.children[6].textContent);
-  check('seuls 4 chiffres exacts s\'affichent (nombre ou texte) ; tout le reste → tiret', JSON.stringify(shownPayers) === JSON.stringify(['•••• 9401', '•••• 7700', '—', '—', '—', '—', '—', '—', '—', '—']), shownPayers);
+  check('seuls 4 chiffres exacts s\'affichent (nombre ou texte) ; tout le reste → tiret', JSON.stringify(shownPayers) === JSON.stringify(['•••• 3456', '•••• 7700', '—', '—', '—', '—', '—', '—', '—', '—']), shownPayers);
   check('valeur hostile reçue pour le payeur : jamais affichée, aucun élément injecté', !shownPayers.includes(evil) && p.doc.querySelectorAll('#admin-rows img, #admin-rows script').length === 0 && !p.win.__pwned);
-  check('le numéro entier n\'apparaît nulle part dans le tableau', !/24162709401|062709401/.test(p.$('admin-rows').textContent));
+  check('le numéro entier n\'apparaît nulle part dans le tableau', !/24162123456|062123456/.test(p.$('admin-rows').textContent));
 
   group('H. Divers');
   p = load(); p.$('logo-img').dispatchEvent(new p.win.Event('error')); check('logo qui ne charge pas : le nom Canopé s\'affiche à la place', p.$('logo-img').classList.contains('hidden') && p.$('logo-text').style.display === 'inline');

@@ -186,3 +186,18 @@ au défilement et à chaque nouveau rendu, s'ouvre au-dessus près du bas de l'�
 ```
 NODE_PATH=/tmp/jsdom/node_modules node tests/transactions-ui.js
 ```
+
+---
+
+# Test « aucun vrai numéro, dossier tests non publié »
+
+`tests/no-real-numbers.js` : le test d'intrusion du 12/12 a repris, pour ses essais, les numéros donnés en EXEMPLE dans les pages
+publiques (champ de saisie de la page Canopé et de la caisse, documentation). Les exemples doivent donc être des numéros fictifs
+(`24177000000`, `062 00 00 00`). Le test reconnaît le numéro réel du dirigeant sous toutes ses écritures (collé, espaces, points, tirets),
+vérifie qu'aucune page, aucun script, aucun test ni aucun document ne le contient, et que le dossier `tests/` n'est pas publié sur le site :
+exclu du déploiement (`.vercelignore`) ET redirigé vers l'accueil (`vercel.json`), les en-têtes de sécurité restant en place.
+Les chiffres du numéro ne sont écrits nulle part dans le fichier de test : le détecteur est assemblé chiffre par chiffre.
+
+```
+node tests/no-real-numbers.js
+```

@@ -1163,7 +1163,7 @@
 
               <div style="margin-bottom:14px">
                 <div style="font-size:12px;font-weight:500;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Numéro mobile</div>
-                <input type="tel" id="retrait-msisdn" placeholder="24174709401" class="tx-search" style="width:100%;padding:8px 10px;border-radius:8px;font-size:13px;font-family:monospace;background:var(--white);color:var(--text);border:1px solid var(--border);outline:none;box-sizing:border-box"/>
+                <input type="tel" id="retrait-msisdn" placeholder="24177000000" class="tx-search" style="width:100%;padding:8px 10px;border-radius:8px;font-size:13px;font-family:monospace;background:var(--white);color:var(--text);border:1px solid var(--border);outline:none;box-sizing:border-box"/>
                 <div style="font-size:11px;color:var(--text-muted);margin-top:3px"><span id="retrait-msisdn-hint">Choisissez d’abord un opérateur</span></div>
               </div>
 
@@ -3168,7 +3168,7 @@ let retraitBalancesByCurrency = {};  // soldes disponibles par devise (statistiq
     const o = retraitSel; const amountEl = document.getElementById('retrait-amount'); const limEl = document.getElementById('retrait-limits');
     document.getElementById('retrait-amount-label').textContent = 'Montant (' + (o ? o.currency : 'XAF') + ')';
     document.getElementById('retrait-msisdn-hint').textContent = o ? 'Avec ou sans l’indicatif (+' + o.callingCode + '), sans le 0 du début' : 'Choisissez d’abord un opérateur';
-    document.getElementById('retrait-msisdn').placeholder = o ? o.callingCode + '…' : '24174709401';
+    document.getElementById('retrait-msisdn').placeholder = o ? o.callingCode + '…' : '24177000000';
     if (o && o.payout) {
       const l = o.payout; const dec = l.decimals || 0;
       amountEl.min = l.min || ''; amountEl.max = l.max || ''; amountEl.step = dec > 0 ? String(Math.pow(10, -dec)) : '1';

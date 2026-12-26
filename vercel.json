@@ -1,4 +1,7 @@
 {
+  "redirects": [
+    { "source": "/tests/:path*", "destination": "/", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(.*)",

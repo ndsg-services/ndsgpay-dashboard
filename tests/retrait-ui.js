@@ -122,8 +122,8 @@ function load({ cfg = {} } = {}) {
 
   group('D. Envoi du retrait');
   const cases = [
-    ['MOOV_GAB|XAF', '062 70 94 01', '5000', { amount: '5000', currency: 'XAF', correspondent: 'MOOV_GAB', msisdn: '24162709401' }],
-    ['MOOV_GAB|XAF', '+241 62 70 94 01', '5000', { msisdn: '24162709401' }], ['MOOV_GAB|XAF', '24162709401', '5000', { msisdn: '24162709401' }], ['AIRTEL_GAB|XAF', '77000000', '100', { amount: '100', correspondent: 'AIRTEL_GAB', msisdn: '24177000000' }],
+    ['MOOV_GAB|XAF', '062 00 00 00', '5000', { amount: '5000', currency: 'XAF', correspondent: 'MOOV_GAB', msisdn: '24162000000' }],
+    ['MOOV_GAB|XAF', '+241 62 00 00 00', '5000', { msisdn: '24162000000' }], ['MOOV_GAB|XAF', '24162000000', '5000', { msisdn: '24162000000' }], ['AIRTEL_GAB|XAF', '77000000', '100', { amount: '100', correspondent: 'AIRTEL_GAB', msisdn: '24177000000' }],
     ['AIRTEL_COD|USD', '081 234 5678', '12.5', { amount: '12.50', currency: 'USD', correspondent: 'AIRTEL_COD', msisdn: '243812345678' }],
     ['AIRTEL_COD|CDF', '081 234 5678', '1000', { amount: '1000', currency: 'CDF', correspondent: 'AIRTEL_COD', msisdn: '243812345678' }],
     ['VODACOM_MPESA_COD|USD', '+243 99 123 4567', '0.5', { amount: '0.50', currency: 'USD', correspondent: 'VODACOM_MPESA_COD' }],
@@ -134,13 +134,13 @@ function load({ cfg = {} } = {}) {
     p = load(); await p.open(); p.pick(key); p.fill(num, amt); await p.submit(); const b = (p.last(/\/merchant\/withdrawal$/, 'POST') || {}).body;
     check(`${key} « ${num} » ${amt} → ${JSON.stringify(exp)}`, !!b && Object.entries(exp).every(([k, v]) => b[k] === v) && b.description === 'Retrait NDSGPay', b);
   }
-  p = load(); await p.open(); p.pick('MOOV_GAB|XAF'); p.fill('62 70 94 01', '5000'); p.$('retrait-description').value = 'Salaires'; await p.submit();
+  p = load(); await p.open(); p.pick('MOOV_GAB|XAF'); p.fill('62 00 00 00', '5000'); p.$('retrait-description').value = 'Salaires'; await p.submit();
   check('la description saisie est envoyée avec la session de l\'utilisateur', p.last(/\/merchant\/withdrawal$/, 'POST').body.description === 'Salaires' && p.last(/\/merchant\/withdrawal$/, 'POST').headers.Authorization === 'Bearer tok-test');
   const refusals = [
-    [null, '62 70 94 01', '5000', /Choisissez un opérateur/], ['MOOV_GAB|XAF', '', '5000', /Numéro mobile requis/], ['MOOV_GAB|XAF', 'abc', '5000', /Numéro invalide/], ['MOOV_GAB|XAF', '123', '5000', /Numéro invalide/],
-    ['MOOV_GAB|XAF', '62 70 94 01', '', /Saisissez un montant/], ['MOOV_GAB|XAF', '62 70 94 01', '0', /Saisissez un montant/],
-    ['MOOV_GAB|XAF', '62 70 94 01', '50', /Montant minimum : 100 XAF/], ['MOOV_GAB|XAF', '62 70 94 01', '500000', /Montant maximum : 495 000 XAF/],
-    ['MOOV_GAB|XAF', '62 70 94 01', '5000.5', /Montant entier requis en XAF/], ['AIRTEL_COD|CDF', '81 234 5678', '99', /Montant minimum : 100 CDF/],
+    [null, '62 00 00 00', '5000', /Choisissez un opérateur/], ['MOOV_GAB|XAF', '', '5000', /Numéro mobile requis/], ['MOOV_GAB|XAF', 'abc', '5000', /Numéro invalide/], ['MOOV_GAB|XAF', '123', '5000', /Numéro invalide/],
+    ['MOOV_GAB|XAF', '62 00 00 00', '', /Saisissez un montant/], ['MOOV_GAB|XAF', '62 00 00 00', '0', /Saisissez un montant/],
+    ['MOOV_GAB|XAF', '62 00 00 00', '50', /Montant minimum : 100 XAF/], ['MOOV_GAB|XAF', '62 00 00 00', '500000', /Montant maximum : 495 000 XAF/],
+    ['MOOV_GAB|XAF', '62 00 00 00', '5000.5', /Montant entier requis en XAF/], ['AIRTEL_COD|CDF', '81 234 5678', '99', /Montant minimum : 100 CDF/],
     ['AIRTEL_COD|USD', '81 234 5678', '0.05', /Montant minimum : 0,1 USD/], ['AIRTEL_COD|USD', '81 234 5678', '3000', /Montant maximum : 2 500 USD/], ['AIRTEL_COD|USD', '81 234 5678', '1.234', /Au plus 2 décimales en USD/],
   ];
   for (const [key, num, amt, re] of refusals) {
@@ -148,11 +148,11 @@ function load({ cfg = {} } = {}) {
     check(`refusé : ${key || 'sans opérateur'} « ${num} » « ${amt} » → ${re}`, re.test(norm(p.err())) && !p.last(/\/merchant\/withdrawal$/, 'POST') && p.calls.length === n, p.err());
   }
   p = load(); await p.open(); p.pick('MTN_MOMO_CIV|XOF'); p.fill('07 12 34 56 78', '5'); await p.submit(); check('minimum de 100 supprimé : 5 XOF acceptés (minimum de l\'opérateur : 1)', !!p.last(/\/merchant\/withdrawal$/, 'POST') && p.err() === '');
-  p = load(); await p.open(); p.pick('MOOV_GAB|XAF'); p.fill('62 70 94 01', '5000'); const stats0 = p.calls.filter((c) => /\/stats$/.test(c.url)).length; await p.submit();
+  p = load(); await p.open(); p.pick('MOOV_GAB|XAF'); p.fill('62 00 00 00', '5000'); const stats0 = p.calls.filter((c) => /\/stats$/.test(c.url)).length; await p.submit();
   check('succès : bouton « Retrait initié ✓ », champs vidés, soldes rechargés', p.$('retrait-btn').textContent === 'Retrait initié ✓' && p.$('retrait-msisdn').value === '' && p.$('retrait-amount').value === '' && p.calls.filter((c) => /\/stats$/.test(c.url)).length === stats0 + 1, p.$('retrait-btn').textContent);
   p = load({ cfg: { withdraw: { status: 400, body: { success: false, error: 'Solde insuffisant : maximum 1 000 USD' } } } }); await p.open(); p.pick('AIRTEL_COD|USD'); p.fill('81 234 5678', '12.5'); await p.submit();
   check('refus du serveur : son message s\'affiche, bouton redevenu utilisable', /Solde insuffisant : maximum 1 000 USD/.test(p.err()) && p.$('retrait-btn').disabled === false && p.$('retrait-btn').textContent === 'Initier le retrait', [p.err(), p.$('retrait-btn').textContent]);
-  p = load({ cfg: { withdraw: { status: 400, body: { success: false, error: evil } } } }); await p.open(); p.pick('MOOV_GAB|XAF'); p.fill('62 70 94 01', '5000'); await p.submit(); check('message d\'erreur hostile du serveur : texte seulement', p.$('retrait-error').textContent === evil && p.$('retrait-error').querySelectorAll('img').length === 0 && !p.win.__pwned);
+  p = load({ cfg: { withdraw: { status: 400, body: { success: false, error: evil } } } }); await p.open(); p.pick('MOOV_GAB|XAF'); p.fill('62 00 00 00', '5000'); await p.submit(); check('message d\'erreur hostile du serveur : texte seulement', p.$('retrait-error').textContent === evil && p.$('retrait-error').querySelectorAll('img').length === 0 && !p.win.__pwned);
 
   group('E. Clés API → « Correspondants disponibles »');
   p = load(); await p.apiCorr();

@@ -32,7 +32,7 @@ for (const p of ['index.html', 'app.html', 'admin.html', 'pos.html', 'invite.htm
   check('« / » (page de connexion) : X-Frame-Options SAMEORIGIN', h['x-frame-options'] === 'SAMEORIGIN', h['x-frame-options']); }
 check('canope.html : pas de X-Frame-Options', !('x-frame-options' in headersFor('/canope.html')), headersFor('/canope.html')['x-frame-options']);
 check('les scripts (.js) reçoivent nosniff', headersFor('/password-change.js')['x-content-type-options'] === 'nosniff');
-check('vercel.json ne contient que « headers »', Object.keys(cfg).join(',') === 'headers', Object.keys(cfg));
+check('vercel.json ne contient que « redirects » (seulement /tests → accueil) et « headers »', Object.keys(cfg).sort().join(',') === 'headers,redirects' && cfg.redirects.length === 1 && cfg.redirects[0].source === '/tests/:path*' && cfg.redirects[0].destination === '/', Object.keys(cfg));
 console.log(`${fails.length ? '✗' : '✓'} ${ok} / ${total} vérifications réussies`);
 fails.forEach((f) => console.log('   ✗', f));
 process.exit(ok === total ? 0 : 1);

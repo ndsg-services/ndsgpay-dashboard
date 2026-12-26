@@ -32,7 +32,7 @@ function noFormula(name, csv) { const cells = [].concat(...parse(csv)); const ba
     check(k + ' : « + » suivi de lettres neutralisé', c('+cmd|x') === '"\'+cmd|x"'); check(k + ' : « - » suivi de lettres neutralisé', c('-cmd|x') === '"\'-cmd|x"');
     check(k + ' : tabulation / retour chariot en tête neutralisés', c('\t1') === '"\'\t1"' && c('\r1') === '"\'\r1"');
     check(k + ' : un montant négatif reste un nombre', c(-500) === '"-500"' && c('-1 500,50') === '"-1 500,50"', [c(-500), c('-1 500,50')]);
-    check(k + ' : un numéro « +241 06 27 09 401 » reste intact', c('+241 06 27 09 401') === '"+241 06 27 09 401"', c('+241 06 27 09 401'));
+    check(k + ' : un numéro « +241 06 20 00 000 » reste intact', c('+241 06 20 00 000') === '"+241 06 20 00 000"', c('+241 06 20 00 000'));
     check(k + ' : guillemets doublés, virgules et retours protégés', c('a"b,c\nd') === '"a""b,c\nd"', c('a"b,c\nd'));
     check(k + ' : vide / null / undefined / 0', c(null) === '""' && c(undefined) === '""' && c('') === '""' && c(0) === '"0"');
     check(k + ' : texte normal inchangé', c('Marie Dupont') === '"Marie Dupont"');

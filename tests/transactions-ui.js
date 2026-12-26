@@ -17,10 +17,10 @@ const check = (name, cond, detail) => { total++; if (cond) { ok++; G.pass++; } e
 const norm = (s) => String(s).replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim();   // espaces fines de l'affichage français
 
 const FULL1 = '8f14e45f-ceea-467a-9a2d-0123456789ab'; const FULL2 = '1c0d9a77-5b2e-4f6a-8d11-aabbccddeeff'; const FULL3 = 'c7b2a1d4-0000-4000-8000-feedfacecafe';
-const tx = (o) => ({ txId: FULL1, type: 'deposit', merchant: { name: 'Client Un', email: 'un@client.test' }, correspondent: 'AIRTEL_GAB', msisdn: '24174709401', amount: 1500, currency: 'XAF', status: 'COMPLETED', createdAt: '2026-12-26T14:05:00.000Z', ...o });
+const tx = (o) => ({ txId: FULL1, type: 'deposit', merchant: { name: 'Client Un', email: 'un@client.test' }, correspondent: 'AIRTEL_GAB', msisdn: '24177000000', amount: 1500, currency: 'XAF', status: 'COMPLETED', createdAt: '2026-12-26T14:05:00.000Z', ...o });
 const DATA = [
   tx({}),
-  tx({ txId: FULL2, type: 'payout', amount: 2000, status: 'FAILED', failureCode: 'BALANCE_INSUFFICIENT', merchant: { name: 'Client Deux', email: 'deux@client.test' }, correspondent: 'MOOV_GAB', msisdn: '24162709401', createdAt: '2026-12-25T09:30:00.000Z' }),
+  tx({ txId: FULL2, type: 'payout', amount: 2000, status: 'FAILED', failureCode: 'BALANCE_INSUFFICIENT', merchant: { name: 'Client Deux', email: 'deux@client.test' }, correspondent: 'MOOV_GAB', msisdn: '24162000000', createdAt: '2026-12-25T09:30:00.000Z' }),
   tx({ txId: FULL3, type: 'deposit', amount: 300, currency: 'USD', status: 'INITIATED', merchant: { name: 'Client Un', email: 'un@client.test' }, msisdn: '24100000000', createdAt: '2026-12-24T23:59:00.000Z' }),
 ];
 
@@ -55,7 +55,7 @@ async function page(transactions, { clipboard } = {}) {
   check('payout : montant « − 2 000 XAF » en rouge', norm(cells(r2)[3].textContent) === '− 2 000 XAF' && /var\(--danger\)/.test(cells(r2)[3].getAttribute('style')) && cells(r2)[3].classList.contains('tx-out'), [cells(r2)[3].textContent, cells(r2)[3].getAttribute('style')]);
   check('devise du montant respectée (USD)', norm(cells(r3)[3].textContent) === '+ 300 USD', cells(r3)[3].textContent);
   check('statut : réussie / échec (le STATUT SEUL, sans le code d\'erreur dessous) / en cours', /COMPLETED/.test(cells(r1)[4].textContent) && cells(r2)[4].textContent.trim() === 'FAILED' && /INITIATED/.test(cells(r3)[4].textContent), cells(r2)[4].textContent);
-  check('opérateur et numéro', cells(r2)[5].textContent === 'MOOV_GAB' && cells(r2)[6].textContent === '24162709401');
+  check('opérateur et numéro', cells(r2)[5].textContent === 'MOOV_GAB' && cells(r2)[6].textContent === '24162000000');
   const nodate = tx({ createdAt: undefined, amount: 0, currency: undefined, merchant: undefined, txId: undefined });
   let q = await page([nodate]); check('transaction incomplète (sans date, marchand, ID, devise) : pas d\'erreur, devise XAF par défaut, « — » pour le marchand', q.errors.length === 0 && q.rows().length === 1 && /—/.test(q.rows()[0].querySelectorAll('td')[1].textContent) && /XAF/.test(q.rows()[0].querySelectorAll('td')[3].textContent), [q.errors, q.body().slice(0, 200)]);
   q = await page([]); check('aucune transaction : « Aucune transaction »', /Aucune transaction/.test(q.body()));
@@ -90,7 +90,7 @@ async function page(transactions, { clipboard } = {}) {
 
   group('E. Recherche, filtre marchand et export CSV inchangés');
   p = await page(DATA); const setSearch = async (v) => { p.doc.getElementById('tx-search').value = v; p.win.applyFilters(); await flush(); };
-  await setSearch('24162709401'); check('recherche par numéro : une ligne, compteur « 1 résultat »', p.rows().length === 1 && idBtn(p.rows()[0]).dataset.id === FULL2 && /1 résultat/.test(p.doc.getElementById('search-count').textContent), p.doc.getElementById('search-count').textContent);
+  await setSearch('24162000000'); check('recherche par numéro : une ligne, compteur « 1 résultat »', p.rows().length === 1 && idBtn(p.rows()[0]).dataset.id === FULL2 && /1 résultat/.test(p.doc.getElementById('search-count').textContent), p.doc.getElementById('search-count').textContent);
   await setSearch('8F14E45F'); check('recherche par ID (début, sans tenir compte des majuscules)', p.rows().length === 1 && idBtn(p.rows()[0]).dataset.id === FULL1);
   await setSearch(''); p.doc.getElementById('merchant-filter').value = 'Client Un'; p.win.applyFilters(); await flush();
   check('filtre marchand : ses 2 transactions', p.rows().length === 2 && /2 résultats/.test(p.doc.getElementById('search-count').textContent), p.rows().length);

@@ -22,7 +22,7 @@
     fr: {
       title: 'Paiement groupé',
       intro1: 'Payez jusqu\'à {max} bénéficiaires en une fois, depuis un fichier CSV.',
-      intro2: 'Colonnes : {cols}. Telco = code de l\'opérateur (ex. AIRTEL_GAB). MSISDN = numéro avec l\'indicatif pays, sans « + » (ex. 24174709401).',
+      intro2: 'Colonnes : {cols}. Telco = code de l\'opérateur (ex. AIRTEL_GAB). MSISDN = numéro avec l\'indicatif pays, sans « + » (ex. 24177000000).',
       intro3: 'Le lot est envoyé en entier ou pas du tout : il doit tenir dans votre solde, frais compris.',
       template: '⬇ Modèle CSV',
       denied: 'Votre rôle permet de consulter cette page, mais pas d\'envoyer un paiement groupé.',
@@ -61,7 +61,7 @@
     en: {
       title: 'Bulk payout',
       intro1: 'Pay up to {max} recipients at once from a CSV file.',
-      intro2: 'Columns: {cols}. Telco = operator code (e.g. AIRTEL_GAB). MSISDN = number with country code, no "+" (e.g. 24174709401).',
+      intro2: 'Columns: {cols}. Telco = operator code (e.g. AIRTEL_GAB). MSISDN = number with country code, no "+" (e.g. 24177000000).',
       intro3: 'The batch is sent in full or not at all: it must fit within your balance, fees included.',
       template: '⬇ CSV template',
       denied: 'Your role lets you view this page, but not send a bulk payout.',
@@ -362,7 +362,7 @@
       blobDownload(rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n', 'resultat-lot-' + String(st.batchId || 'ndsg').slice(0, 24) + '.csv');
     }
     function template() {
-      blobDownload(HEADER_LABELS.join(',') + '\r\n' + 'GAB,AIRTEL_GAB,XAF,24174709401,1000,Paiement exemple\r\n', 'modele-paiement-groupe.csv');
+      blobDownload(HEADER_LABELS.join(',') + '\r\n' + 'GAB,AIRTEL_GAB,XAF,24177000000,1000,Paiement exemple\r\n', 'modele-paiement-groupe.csv');
     }
 
     // ─ Actions ─

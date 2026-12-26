@@ -128,8 +128,8 @@ const body = (p) => (p.last(/\/pay\/(deposits|payouts)$/) || {}).body;
   p = await ready({ cfg: { opsSource: 'fallback' } }); check('liste complète « non vérifiée » du serveur : avertissement affiché', /liste non vérifiée/.test(p.badge()));
   p = await ready({ cfg: { opsStale: true } }); check('liste « ancienne » (prestataire en panne mais liste connue) : pas d\'avertissement inutile', !/non vérifiée/.test(p.badge()));
   p = await ready(); check('liste à jour : pas d\'avertissement', !/non vérifiée/.test(p.badge()));
-  p = await ready({ cfg: { opsStatus: 500 } }); p.type('62 70 94 01'); p.keys('1000'); await p.pay();
-  check('même avec la liste de secours, un encaissement Gabon part normalement (Moov présélectionné)', !!body(p) && body(p).correspondent === 'MOOV_GAB' && body(p).msisdn === '24162709401', body(p));
+  p = await ready({ cfg: { opsStatus: 500 } }); p.type('62 00 00 00'); p.keys('1000'); await p.pay();
+  check('même avec la liste de secours, un encaissement Gabon part normalement (Moov présélectionné)', !!body(p) && body(p).correspondent === 'MOOV_GAB' && body(p).msisdn === '24162000000', body(p));
 
   group('D. Mémorisation du dernier choix');
   p = await ready(); p.choose('KEN');
@@ -141,20 +141,20 @@ const body = (p) => (p.last(/\/pay\/(deposits|payouts)$/) || {}).body;
   p = await ready({ storage: { ndsgpos_choice: '{pas du json' } }); check('choix mémorisé illisible : ignoré sans erreur', p.$('country-select').value === 'GAB');
 
   group('E. Présélection de l\'opérateur au Gabon');
-  for (const [num, exp] of [['074 12 34 56', 'AIRTEL_GAB'], ['077123456', 'AIRTEL_GAB'], ['76 12 34 56', 'AIRTEL_GAB'], ['060 12 34 56', 'MOOV_GAB'], ['062 70 94 01', 'MOOV_GAB'], ['065 12 34 56', 'MOOV_GAB'], ['066 12 34 56', 'MOOV_GAB'], ['+241 66 12 34 56', 'MOOV_GAB'], ['24165123456', 'MOOV_GAB']]) {
+  for (const [num, exp] of [['074 12 34 56', 'AIRTEL_GAB'], ['077123456', 'AIRTEL_GAB'], ['76 12 34 56', 'AIRTEL_GAB'], ['060 12 34 56', 'MOOV_GAB'], ['062 00 00 00', 'MOOV_GAB'], ['065 12 34 56', 'MOOV_GAB'], ['066 12 34 56', 'MOOV_GAB'], ['+241 66 12 34 56', 'MOOV_GAB'], ['24165123456', 'MOOV_GAB']]) {
     p = await ready(); p.type(num);
     check(`${num} → ${exp}`, p.$('operator-select').value.startsWith(exp), p.$('operator-select').value);
   }
-  p = await ready(); p.select('operator-select', 'AIRTEL_GAB|XAF'); p.type('062 70 94 01');
+  p = await ready(); p.select('operator-select', 'AIRTEL_GAB|XAF'); p.type('062 00 00 00');
   check('un choix explicite du caissier n\'est pas écrasé', p.$('operator-select').value === 'AIRTEL_GAB|XAF');
   p = await ready(); p.type('050 12 34 56'); check('préfixe inconnu : la sélection ne change pas', p.$('operator-select').value === 'AIRTEL_GAB|XAF');
   p = await ready(); p.choose('CMR'); const before = p.$('operator-select').value; p.type('065 12 34 56'); check('hors Gabon : aucune présélection (le caissier choisit)', p.$('operator-select').value === before && p.$('country-select').value === 'CMR');
-  p = await ready(); p.type('062 70 94 01'); p.type(''); p.type('077 00 00 00'); check('la présélection suit le numéro tant que le caissier ne choisit pas', p.$('operator-select').value === 'AIRTEL_GAB|XAF');
+  p = await ready(); p.type('062 00 00 00'); p.type(''); p.type('077 00 00 00'); check('la présélection suit le numéro tant que le caissier ne choisit pas', p.$('operator-select').value === 'AIRTEL_GAB|XAF');
 
   group('F. Numéro envoyé (indicatif et zéro national)');
   const MSISDN = [
-    ['GAB', 'MOOV_GAB|XAF', '062 70 94 01', '24162709401'], ['GAB', 'MOOV_GAB|XAF', '+241 62 70 94 01', '24162709401'], ['GAB', 'MOOV_GAB|XAF', '24162709401', '24162709401'],
-    ['GAB', 'MOOV_GAB|XAF', '0024162709401', '24162709401'], ['GAB', 'AIRTEL_GAB|XAF', '77 00 00 00', '24177000000'], ['GAB', 'AIRTEL_GAB|XAF', '077-00-00-00', '24177000000'],
+    ['GAB', 'MOOV_GAB|XAF', '062 00 00 00', '24162000000'], ['GAB', 'MOOV_GAB|XAF', '+241 62 00 00 00', '24162000000'], ['GAB', 'MOOV_GAB|XAF', '24162000000', '24162000000'],
+    ['GAB', 'MOOV_GAB|XAF', '0024162000000', '24162000000'], ['GAB', 'AIRTEL_GAB|XAF', '77 00 00 00', '24177000000'], ['GAB', 'AIRTEL_GAB|XAF', '077-00-00-00', '24177000000'],
     ['CMR', 'MTN_MOMO_CMR|XAF', '677 12 34 56', '237677123456'], ['CMR', 'ORANGE_CMR|XAF', '237655123456', '237655123456'], ['CMR', 'ORANGE_CMR|XAF', '0655 12 34 56', '237655123456'],
     ['COD', 'AIRTEL_COD|CDF', '081 234 5678', '243812345678'], ['COD', 'AIRTEL_COD|USD', '+243 81 234 5678', '243812345678'],
     ['CIV', 'MTN_MOMO_CIV|XOF', '07 12 34 56 78', '2250712345678'], ['CIV', 'MTN_MOMO_CIV|XOF', '2250712345678', '2250712345678'],
@@ -165,22 +165,22 @@ const body = (p) => (p.last(/\/pay\/(deposits|payouts)$/) || {}).body;
     p = await ready(); p.choose(iso, key); p.type(typed); p.keys('1000'); await p.pay();
     check(`${iso} « ${typed} » → ${exp}`, !!body(p) && body(p).msisdn === exp, body(p) && body(p).msisdn);
   }
-  for (const bad of ['123', 'abc', '62 70', '++24162709401', '']) {
+  for (const bad of ['123', 'abc', '62 00', '++24162000000', '']) {
     p = await ready(); p.type(bad); p.keys('1000'); const n = p.calls.length; await p.pay();
     check(`numéro invalide « ${bad} » : message, aucune requête`, /Numéro invalide/.test(p.toast()) && p.calls.length === n, p.toast());
   }
 
   group('G. Montants, limites et requête');
-  p = await ready(); p.type('62 70 94 01'); p.keys('1000'); await p.pay();
-  check('collecte : /pay/deposits avec montant, devise, opérateur et numéro', p.last(/\/pay\/deposits$/).method === 'POST' && JSON.stringify(body(p)) === JSON.stringify({ amount: 1000, currency: 'XAF', correspondent: 'MOOV_GAB', msisdn: '24162709401', description: 'Paiement NDSGPay' }), body(p));
+  p = await ready(); p.type('62 00 00 00'); p.keys('1000'); await p.pay();
+  check('collecte : /pay/deposits avec montant, devise, opérateur et numéro', p.last(/\/pay\/deposits$/).method === 'POST' && JSON.stringify(body(p)) === JSON.stringify({ amount: 1000, currency: 'XAF', correspondent: 'MOOV_GAB', msisdn: '24162000000', description: 'Paiement NDSGPay' }), body(p));
   check('la clé de caisse accompagne la requête', p.last(/\/pay\/deposits$/).headers.Authorization === 'Bearer sk_pos_test123');
   p = await ready(); p.type('77 00 00 00'); p.keys('50'); await p.pay(); check('Airtel Gabon : 50 refusé, « Montant minimum : 100 XAF »', /Montant minimum : 100 XAF/.test(p.toast()) && !p.last(/\/pay\/deposits$/), p.toast());
   p = await ready(); p.type('77 00 00 00'); p.keys('600000'); await p.pay(); check('Airtel Gabon : 600 000 refusé, « Montant maximum »', /Montant maximum : 500.000 XAF/.test(p.toast().replace(/\u202f|\u00a0/g, '.')) && !p.last(/\/pay\/deposits$/), p.toast());
-  p = await ready(); p.type('62 70 94 01'); p.keys('500000'); await p.pay(); check('Moov Gabon : 500 000 refusé (plafond 495 000)', /Montant maximum/.test(p.toast()) && !p.last(/\/pay\/deposits$/), p.toast());
-  p = await ready(); p.type('62 70 94 01'); p.keys('495000'); await p.pay(); check('Moov Gabon : 495 000 accepté', !!p.last(/\/pay\/deposits$/));
+  p = await ready(); p.type('62 00 00 00'); p.keys('500000'); await p.pay(); check('Moov Gabon : 500 000 refusé (plafond 495 000)', /Montant maximum/.test(p.toast()) && !p.last(/\/pay\/deposits$/), p.toast());
+  p = await ready(); p.type('62 00 00 00'); p.keys('495000'); await p.pay(); check('Moov Gabon : 495 000 accepté', !!p.last(/\/pay\/deposits$/));
   p = await ready(); p.choose('CMR', 'MTN_MOMO_CMR|XAF'); p.type('677 12 34 56'); p.keys('5'); await p.pay(); check('Cameroun : 5 XAF accepté (l\'ancien minimum fixe de 100 ne s\'applique plus)', !!p.last(/\/pay\/deposits$/) && body(p).amount === 5, body(p));
-  p = await ready(); p.type('62 70 94 01'); await p.pay(); check('montant vide : « Saisissez un montant », aucune requête', /Saisissez un montant/.test(p.toast()) && !p.last(/\/pay\/deposits$/));
-  p = await ready({ cfg: { ops: [] , opsStatus: 500 } }); p.win.onCountryChange(''); p.type('62 70 94 01'); p.keys('1000'); await p.pay(); check('aucun opérateur sélectionné : message clair', /Choisissez un pays et un opérateur/.test(p.toast()) && !p.last(/\/pay\/deposits$/), p.toast());
+  p = await ready(); p.type('62 00 00 00'); await p.pay(); check('montant vide : « Saisissez un montant », aucune requête', /Saisissez un montant/.test(p.toast()) && !p.last(/\/pay\/deposits$/));
+  p = await ready({ cfg: { ops: [] , opsStatus: 500 } }); p.win.onCountryChange(''); p.type('62 00 00 00'); p.keys('1000'); await p.pay(); check('aucun opérateur sélectionné : message clair', /Choisissez un pays et un opérateur/.test(p.toast()) && !p.last(/\/pay\/deposits$/), p.toast());
   p = await ready(); p.choose('COD', 'AIRTEL_COD|USD'); p.type('81 234 5678'); p.keys('12,5'); check('USD : « 12,5 » affiché avec une virgule', /^12,5$/.test(p.amount()), p.amount());
   p.keys('07'); check('USD : un seul chiffre après la virgule de trop est refusé (2 décimales max)', /^12,50$/.test(p.amount()), p.amount());
   await p.pay(); check('USD : montant envoyé en texte à 2 décimales « 12.50 », devise USD', body(p).amount === '12.50' && body(p).currency === 'USD' && body(p).correspondent === 'AIRTEL_COD', body(p));
@@ -201,8 +201,8 @@ const body = (p) => (p.last(/\/pay\/(deposits|payouts)$/) || {}).body;
   p.win.setMode('collect'); check('retour en collecte : le Sénégal réapparaît', p.opts('country-select').some((t) => /Sénégal/.test(t)));
   p = await ready({ cfg: { scope: { deposit: true, payout: true } } }); p.win.setMode('payout');
   p.choose('KEN'); check('mode payout Kenya : limites du payout (minimum 10)', /min 10 /.test(p.badge().replace(/\u202f|\u00a0/g, ' ')), p.badge());
-  p.choose('GAB', 'MOOV_GAB|XAF'); p.type('62 70 94 01'); p.keys('1000'); await p.pay(); check('payout : /pay/payouts avec le libellé « Virement NDSGPay »', p.last(/\/pay\/payouts$/).method === 'POST' && body(p).description === 'Virement NDSGPay' && body(p).msisdn === '24162709401', body(p));
-  p = await ready({ cfg: { deposit: { status: 400, body: { success: false, error: 'Numéro invalide' } } } }); p.type('62 70 94 01'); p.keys('1000'); await p.pay();
+  p.choose('GAB', 'MOOV_GAB|XAF'); p.type('62 00 00 00'); p.keys('1000'); await p.pay(); check('payout : /pay/payouts avec le libellé « Virement NDSGPay »', p.last(/\/pay\/payouts$/).method === 'POST' && body(p).description === 'Virement NDSGPay' && body(p).msisdn === '24162000000', body(p));
+  p = await ready({ cfg: { deposit: { status: 400, body: { success: false, error: 'Numéro invalide' } } } }); p.type('62 00 00 00'); p.keys('1000'); await p.pay();
   check('refus du serveur : son message s\'affiche et le bouton redevient utilisable', /Numéro invalide/.test(p.toast()) && p.$('pos-btn').disabled === false && p.$('pos-btn').textContent === 'Encaisser', [p.toast(), p.$('pos-btn').textContent]);
 
   group('H. Suivi du paiement et historique par devise');
@@ -215,7 +215,7 @@ const body = (p) => (p.last(/\/pay\/(deposits|payouts)$/) || {}).body;
   p.win.newTransaction(); check('« Nouvelle transaction » : montant et numéro remis à zéro, choix conservé', p.amount() === '0' && p.$('msisdn-input').value === '' && p.$('operator-select').value === 'AIRTEL_COD|USD');
   // trois transactions réussies en deux devises + une échouée, puis le total par devise
   const run = async (iso, key, num, amt, statusCfg) => { p.choose(iso, key); p.type(num); p.keys(amt); await p.pay(); p.cfg.statuses.splice(0, p.cfg.statuses.length, statusCfg); await p.poll(); p.win.newTransaction(); };
-  await run('GAB', 'MOOV_GAB|XAF', '62 70 94 01', '1000', done('d', 'COMPLETED'));
+  await run('GAB', 'MOOV_GAB|XAF', '62 00 00 00', '1000', done('d', 'COMPLETED'));
   await run('GAB', 'AIRTEL_GAB|XAF', '77 00 00 00', '500', done('d', 'COMPLETED'));
   await run('GAB', 'AIRTEL_GAB|XAF', '77 00 00 00', '300', done('d', 'FAILED'));
   p.win.showHistory(); await flush(); await flush();
