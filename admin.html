@@ -71,6 +71,10 @@
     .td-mono { font-family:var(--mono); font-size:11px; color:var(--muted); }
     .tx-id { font-family:var(--mono); font-size:11px; color:var(--muted); background:none; border:none; padding:0; cursor:pointer; }
     .tx-id:hover { color:var(--blue); text-decoration:underline; }
+    .tx-pager { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 16px; font-size:12px; color:var(--muted); }
+    .tx-pager .pager-btn { padding:5px 14px; border-radius:20px; font-size:12px; cursor:pointer; border:1px solid var(--border-strong); background:#fff; color:var(--blue); font-family:var(--sans); }
+    .tx-pager .pager-btn:disabled { color:var(--muted); cursor:default; opacity:.5; }
+    .tx-pager .pager-warn { color:var(--warning); }
 
     /* BADGES */
     .badge { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:500; padding:3px 9px; border-radius:20px; }
@@ -308,6 +312,10 @@
   }
   let allMerchants = [];
   let allTransactions = [];
+  const TX_PAGE_SIZE = 50;      // lignes par page (écran Transactions)
+  const TX_LOAD_LIMIT = 500;    // le serveur envoie au plus 500 dépôts et 500 payouts (limit=500 dans loadTransactions)
+  let txPage = 1;
+  let txFiltered = [];
   let currentTxType = 'all';
   let currentTxStatus = 'all';
   let currentMerchantFilter = 'all';
@@ -713,6 +721,7 @@
         : '';
     }
 
+    txPage = 1;   // un nouveau filtre ou une nouvelle recherche repart de la première page
     renderTransactions(filtered);
   }
 
@@ -781,7 +790,13 @@
       return;
     }
 
-    const rows = txs.map(tx => {
+    txFiltered = txs;
+    const pages = Math.max(1, Math.ceil(txs.length / TX_PAGE_SIZE));
+    txPage = Math.min(Math.max(1, txPage), pages);
+    const first = (txPage - 1) * TX_PAGE_SIZE;
+    const shown = txs.slice(first, first + TX_PAGE_SIZE);
+
+    const rows = shown.map(tx => {
       const statusBadge = tx.status === 'COMPLETED'
         ? `<span class="badge active">${tx.status}</span>`
         : tx.status === 'FAILED'
@@ -804,13 +819,34 @@
       </tr>`;
     }).join('');
 
-    document.getElementById('tx-table-body').innerHTML = `
+    // Compteur et boutons de page (au-dessus ET au-dessous : la liste est longue)
+    const loaded = allTransactions.length;
+    const capped = ['deposit', 'payout'].some(t => allTransactions.filter(x => x.type === t).length >= TX_LOAD_LIMIT);
+    const pager = `
+      <div class="tx-pager">
+        <span class="tx-count">${first + 1} à ${first + shown.length} sur ${txs.length}</span>
+        ${txs.length !== loaded ? `<span>(filtre actif — ${loaded} chargées)</span>` : ''}
+        ${pages > 1 ? `
+          <button type="button" class="pager-btn" onclick="goTxPage(${txPage - 1})" ${txPage <= 1 ? 'disabled' : ''}>← Précédent</button>
+          <span>Page ${txPage} / ${pages}</span>
+          <button type="button" class="pager-btn" onclick="goTxPage(${txPage + 1})" ${txPage >= pages ? 'disabled' : ''}>Suivant →</button>` : ''}
+        ${capped ? `<span class="pager-warn">Limite de ${TX_LOAD_LIMIT} par type atteinte : les plus anciennes ne sont pas chargées.</span>` : ''}
+      </div>`;
+
+    document.getElementById('tx-table-body').innerHTML = pager + `
       <table>
         <thead><tr>
           <th>Date</th><th>Marchand</th><th>Type</th><th>Montant</th><th>Statut</th><th>Opérateur</th><th>Numéro</th><th>ID</th>
         </tr></thead>
         <tbody>${rows}</tbody>
-      </table>`;
+      </table>` + pager;
+  }
+
+  function goTxPage(n) {
+    txPage = Number(n) || 1;
+    renderTransactions(txFiltered);
+    const el = document.getElementById('panel-transactions');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
   }
 
   // Un clic sur l'ID court copie l'ID complet (celui qu'on compare avec pawaPay)

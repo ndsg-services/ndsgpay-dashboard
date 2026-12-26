@@ -176,7 +176,9 @@ NODE_PATH=/tmp/jsdom/node_modules node tests/csv-formules.js
 `tests/transactions-ui.js` charge le VRAI fichier dans JSDOM, avec un faux serveur : colonnes dans l'ordre (Date, Marchand, Type,
 Montant, Statut, Opérateur, Numéro, ID), date et heure sur deux lignes, montant vert (+) pour un dépôt et rouge (−) pour un
 payout, ID court dont le clic copie l'ID complet (presse-papiers, repli, refus), données hostiles affichées comme du texte,
-recherche, filtre marchand et export CSV inchangés.
+recherche, filtre marchand et export CSV inchangés ; pagination : 50 lignes par page, compteur « 1 à 50 sur 375 » au-dessus et au-dessous,
+Précédent / Suivant, retour page 1 à chaque filtre ou chargement, page hors bornes ramenée, avertissement quand la limite de 500
+par type est atteinte, export CSV de toutes les lignes.
 
 ```
 NODE_PATH=/tmp/jsdom/node_modules node tests/transactions-ui.js

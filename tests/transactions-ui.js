@@ -4,6 +4,7 @@
 //  C. ID : version courte affichée, ID complet au clic (presse-papiers, ou repli), retour au texte d'origine
 //  D. Données hostiles (nom, e-mail, ID, numéro) : affichées comme du texte, jamais comme du HTML ; l'ID complet reste intact
 //  E. Recherche (ID ou numéro), filtre marchand et export CSV : inchangés
+//  F. Pagination : 50 lignes par page, compteur « 1 à 50 sur 375 », Précédent / Suivant, retour page 1 au filtre, limite de 500 signalée
 const { JSDOM, VirtualConsole } = require('jsdom');          // npm i jsdom (voir tests/README.md)
 const fs = require('fs'); const path = require('path');
 const FILE = process.env.ADMIN_HTML || path.resolve(__dirname, '..', 'admin.html');
@@ -95,6 +96,55 @@ async function page(transactions, { clipboard } = {}) {
   const opts = [...p.doc.querySelectorAll('#merchant-filter option')].map((o) => o.value); check('liste des marchands : « all » puis chaque marchand une fois', JSON.stringify(opts) === JSON.stringify(['all', 'Client Un', 'Client Deux']), opts);
   const src = HTML.slice(HTML.indexOf('function exportCSV'), HTML.indexOf('function renderTransactions'));
   check('export CSV : mêmes 16 colonnes qu\'avant', /\['ID', 'Type', 'Marchand', 'Email', 'Pays', 'Opérateur', 'Numéro', 'Montant', 'Devise', 'Statut', 'Frais', 'Montant net', 'Motif', 'Code erreur', 'Message erreur', 'Date'\]/.test(src));
+
+  group('F. Pagination : 50 lignes par page, compteur, Précédent / Suivant');
+  // 337 dépôts + 38 payouts = 375 transactions (le cas réel du 26/12), du plus récent au plus ancien
+  const BIG = []; for (let i = 0; i < 375; i++) BIG.push(tx({ txId: 'tx-' + String(i).padStart(4, '0') + '-' + 'x'.repeat(20), type: i % 10 === 0 && i < 380 && BIG.filter((x) => x.type === 'payout').length < 38 ? 'payout' : 'deposit', merchant: { name: i % 2 ? 'Client Un' : 'Client Deux', email: 'e@x.test' }, msisdn: '2411' + String(i).padStart(7, '0'), createdAt: new Date(Date.UTC(2026, 11, 26) - i * 60000).toISOString() }));
+  BIG.filter((x) => x.type === 'payout').length; const nPay = BIG.filter((x) => x.type === 'payout').length;
+  check('jeu d\'essai : 375 transactions dont 38 payouts', BIG.length === 375 && nPay === 38, [BIG.length, nPay]);
+  const ids = (pp) => pp.rows().map((tr) => tr.querySelector('.tx-id').dataset.id);
+  const counts = (pp) => [...pp.doc.querySelectorAll('.tx-pager .tx-count')].map((e) => e.textContent.trim());
+  const btn = (pp, label, which = 0) => [...pp.doc.querySelectorAll('.tx-pager .pager-btn')].filter((b) => b.textContent.includes(label))[which];
+  p = await page(BIG);
+  check('page 1 : 50 lignes, compteur « 1 à 50 sur 375 »', p.rows().length === 50 && counts(p)[0] === '1 à 50 sur 375', [p.rows().length, counts(p)]);
+  check('compteur identique au-dessus ET au-dessous du tableau', counts(p).length === 2 && counts(p)[0] === counts(p)[1] && p.doc.querySelectorAll('.tx-pager').length === 2);
+  check('« Page 1 / 8 » ; Précédent désactivé, Suivant actif', /Page 1 \/ 8/.test(p.doc.querySelector('.tx-pager').textContent) && btn(p, 'Précédent').disabled === true && btn(p, 'Suivant').disabled === false);
+  check('boutons de page : type=button, 2 jeux (haut et bas)', [...p.doc.querySelectorAll('.pager-btn')].length === 4 && [...p.doc.querySelectorAll('.pager-btn')].every((b) => b.type === 'button'));
+  check('page 1 = les 50 plus récentes, dans l\'ordre du serveur', ids(p).join() === BIG.slice(0, 50).map((x) => x.txId).join());
+  btn(p, 'Suivant').click(); await flush();
+  check('Suivant : lignes 51 à 100, « 51 à 100 sur 375 », « Page 2 / 8 »', counts(p)[0] === '51 à 100 sur 375' && /Page 2 \/ 8/.test(p.doc.querySelector('.tx-pager').textContent) && ids(p).join() === BIG.slice(50, 100).map((x) => x.txId).join());
+  check('page 2 : Précédent devient actif', btn(p, 'Précédent').disabled === false);
+  btn(p, 'Suivant', 1).click(); await flush();   // le bouton du BAS fonctionne aussi
+  check('bouton du bas : page 3', counts(p)[0] === '101 à 150 sur 375' && /Page 3 \/ 8/.test(p.doc.querySelector('.tx-pager').textContent));
+  btn(p, 'Précédent').click(); await flush(); check('Précédent : retour page 2', counts(p)[0] === '51 à 100 sur 375');
+  p.win.goTxPage(8); await flush();
+  check('dernière page : 25 lignes, « 351 à 375 sur 375 », Suivant désactivé', p.rows().length === 25 && counts(p)[0] === '351 à 375 sur 375' && btn(p, 'Suivant').disabled === true && btn(p, 'Précédent').disabled === false, [p.rows().length, counts(p)]);
+  check('dernière page : la toute dernière transaction est bien là', ids(p).pop() === BIG[374].txId);
+  p.win.goTxPage(99); await flush(); check('page inexistante (99) : ramenée à la dernière', counts(p)[0] === '351 à 375 sur 375');
+  p.win.goTxPage(0); await flush(); check('page 0 : ramenée à la première', counts(p)[0] === '1 à 50 sur 375');
+  p.win.goTxPage('abc'); await flush(); check('valeur absurde : première page, sans erreur', counts(p)[0] === '1 à 50 sur 375' && p.errors.length === 0, p.errors);
+  const seen = []; p.win.goTxPage(1); for (let n = 1; n <= 8; n++) { p.win.goTxPage(n); seen.push(...ids(p)); }
+  check('les 8 pages mises bout à bout = les 375 transactions, sans doublon ni trou, dans l\'ordre', seen.length === 375 && seen.join() === BIG.map((x) => x.txId).join(), seen.length);
+  p.win.goTxPage(3); p.doc.getElementById('tx-search').value = 'tx-0010'; p.win.applyFilters(); await flush();
+  check('recherche pendant qu\'on est page 3 : retour page 1, résultat trouvé', p.rows().length === 1 && counts(p)[0] === '1 à 1 sur 1' && !/Page/.test(p.doc.querySelector('.tx-pager').textContent), [p.rows().length, counts(p)]);
+  check('recherche : le compteur rappelle le nombre de lignes chargées', /filtre actif — 375 chargées/.test(p.doc.querySelector('.tx-pager').textContent), p.doc.querySelector('.tx-pager').textContent);
+  p.doc.getElementById('tx-search').value = ''; p.win.goTxPage(4); p.doc.getElementById('merchant-filter').value = 'Client Un'; p.win.applyFilters(); await flush();
+  const nUn = BIG.filter((x) => x.merchant.name === 'Client Un').length;
+  check('filtre marchand depuis la page 4 : retour page 1, compteur sur le nombre filtré', counts(p)[0] === `1 à 50 sur ${nUn}` && /Page 1 \/ 4/.test(p.doc.querySelector('.tx-pager').textContent), counts(p));
+  p.win.goTxPage(2); await flush();
+  check('filtre actif puis page 2 : seules les lignes FILTRÉES (même marchand), compteur « 51 à 100 sur … »', counts(p)[0] === `51 à 100 sur ${nUn}` && p.rows().every((tr) => /Client Un/.test(tr.querySelectorAll('td')[1].textContent)), counts(p));
+  await p.win.loadTransactions('all', 'all'); await flush(); p.win.goTxPage(2);
+  await p.win.loadTransactions('deposit', 'all'); await flush();
+  check('nouveau chargement (bouton Dépôts, Payouts…) : retour page 1', /^1 à /.test(counts(p)[0]), counts(p));
+  q = await page(BIG.slice(0, 50)); check('exactement 50 lignes : une seule page, pas de boutons', q.rows().length === 50 && counts(q)[0] === '1 à 50 sur 50' && q.doc.querySelectorAll('.pager-btn').length === 0);
+  q = await page(BIG.slice(0, 51)); check('51 lignes : deux pages, la 2e a 1 ligne', q.rows().length === 50 && /Page 1 \/ 2/.test(q.doc.querySelector('.tx-pager').textContent) && (q.win.goTxPage(2), q.rows().length === 1 && counts(q)[0] === '51 à 51 sur 51'));
+  q = await page([]); check('aucune transaction : message seul, ni compteur ni boutons', /Aucune transaction/.test(q.body()) && q.doc.querySelectorAll('.tx-pager').length === 0);
+  check('375 chargées (sous la limite) : aucun avertissement de limite', !/Limite de 500/.test(p.body()) && !/Limite de 500/.test((await page(BIG)).body()));
+  const D500 = Array.from({ length: 500 }, (_, i) => tx({ txId: 'dep-' + i + '-' + 'y'.repeat(20) })); const D499 = D500.slice(0, 499);
+  q = await page(D500); check('500 dépôts chargés : avertissement « Limite de 500 par type atteinte »', /Limite de 500 par type atteinte/.test(q.body()) && q.doc.querySelectorAll('.pager-warn').length === 2);
+  q = await page(D499); check('499 dépôts : pas d\'avertissement', !/Limite de 500/.test(q.body()));
+  q = await page(BIG); const copiedF = []; q.win.navigator.clipboard && 0; check('page suivante : l\'ID court copiable et la couleur des montants fonctionnent toujours', (q.win.goTxPage(2), q.rows()[0].querySelector('.tx-id').dataset.id === BIG[50].txId && /tx-(in|out)/.test(q.rows()[0].querySelectorAll('td')[3].className)));
+  const csvSrc = HTML.slice(HTML.indexOf('function exportCSV'), HTML.indexOf('function renderTransactions')); check('export CSV : exporte TOUTES les lignes (pas seulement la page affichée)', /allTransactions/.test(csvSrc) && !/txPage|TX_PAGE_SIZE|txFiltered/.test(csvSrc));
 
   for (const g of groups) log(`${g.fails.length ? '✗' : '✓'} ${g.n.padEnd(66)} ${g.pass} réussis${g.fails.length ? ', ' + g.fails.length + ' ÉCHEC(S)' : ''}`);
   log(`\n${ok} / ${total} vérifications réussies`);
