@@ -69,6 +69,8 @@
     tbody td { padding:14px 20px; font-size:13px; }
     .td-muted { color:var(--muted); }
     .td-mono { font-family:var(--mono); font-size:11px; color:var(--muted); }
+    .tx-id { font-family:var(--mono); font-size:11px; color:var(--muted); background:none; border:none; padding:0; cursor:pointer; }
+    .tx-id:hover { color:var(--blue); text-decoration:underline; }
 
     /* BADGES */
     .badge { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:500; padding:3px 9px; border-radius:20px; }
@@ -786,26 +788,45 @@
           ? `<span class="badge" style="background:var(--danger-bg);color:var(--danger)">${tx.status}</span>
              ${tx.failureCode ? `<div style="font-size:10px;color:var(--danger);margin-top:3px;font-family:monospace">${esc(tx.failureCode)}</div>` : ''}`
           : `<span class="badge ${tx.status === 'INITIATED' ? '' : 'pending'}">${tx.status}</span>`;
+      const isDeposit = tx.type === 'deposit';
+      const when = new Date(tx.createdAt);
+      const shortId = String(tx.txId || '').slice(0, 8);
       return `
       <tr>
-        <td class="td-mono">${esc(tx.txId?.slice(0,8))}...</td>
-        <td>${tx.type === 'deposit' ? '📥 Dépôt' : '📤 Payout'}</td>
+        <td style="white-space:nowrap">${when.toLocaleDateString('fr-FR')}<br/><span class="td-muted" style="font-size:11px">${when.toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'})}</span></td>
         <td><strong>${esc(tx.merchant?.name || '—')}</strong><br/><span class="td-muted" style="font-size:11px">${esc(tx.merchant?.email || '')}</span></td>
+        <td>${isDeposit ? '📥 Dépôt' : '📤 Payout'}</td>
+        <td class="${isDeposit ? 'tx-in' : 'tx-out'}" style="font-weight:600;white-space:nowrap;color:${isDeposit ? 'var(--success)' : 'var(--danger)'}">${isDeposit ? '+' : '−'} ${new Intl.NumberFormat('fr-FR').format(tx.amount)} ${esc(tx.currency || 'XAF')}</td>
+        <td>${statusBadge}</td>
         <td>${esc(tx.correspondent)}</td>
         <td class="td-muted">${esc(tx.msisdn)}</td>
-        <td style="font-weight:500">${new Intl.NumberFormat('fr-FR').format(tx.amount)} ${esc(tx.currency || 'XAF')}</td>
-        <td>${statusBadge}</td>
-        <td class="td-muted" style="white-space:nowrap">${new Date(tx.createdAt).toLocaleDateString('fr-FR')} ${new Date(tx.createdAt).toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'})}</td>
+        <td><button type="button" class="tx-id" data-id="${esc(tx.txId)}" title="${esc(tx.txId)} — cliquer pour copier" onclick="copyTxId(this)">${esc(shortId)}…</button></td>
       </tr>`;
     }).join('');
 
     document.getElementById('tx-table-body').innerHTML = `
       <table>
         <thead><tr>
-          <th>ID</th><th>Type</th><th>Marchand</th><th>Opérateur</th><th>Numéro</th><th>Montant</th><th>Statut</th><th>Date</th>
+          <th>Date</th><th>Marchand</th><th>Type</th><th>Montant</th><th>Statut</th><th>Opérateur</th><th>Numéro</th><th>ID</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>`;
+  }
+
+  // Un clic sur l'ID court copie l'ID complet (celui qu'on compare avec pawaPay)
+  function copyTxId(el) {
+    const id = el.dataset.id || '';
+    const before = el.textContent;
+    const done = () => { el.textContent = 'Copié ✓'; setTimeout(() => { el.textContent = before; }, 1200); };
+    const fallback = () => {
+      const t = document.createElement('textarea');
+      t.value = id; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      try { if (document.execCommand('copy')) done(); } catch (_) { /* rien à faire */ }
+      document.body.removeChild(t);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(id).then(done, fallback);
+    else fallback();
   }
 
   async function updateFees(merchantId) {

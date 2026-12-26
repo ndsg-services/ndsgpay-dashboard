@@ -168,3 +168,16 @@ Variables : `APP_HTML`, `ADMIN_HTML`.
 ```
 NODE_PATH=/tmp/jsdom/node_modules node tests/csv-formules.js
 ```
+
+---
+
+# Test de l'écran admin « Transactions » (`admin.html`)
+
+`tests/transactions-ui.js` charge le VRAI fichier dans JSDOM, avec un faux serveur : colonnes dans l'ordre (Date, Marchand, Type,
+Montant, Statut, Opérateur, Numéro, ID), date et heure sur deux lignes, montant vert (+) pour un dépôt et rouge (−) pour un
+payout, ID court dont le clic copie l'ID complet (presse-papiers, repli, refus), données hostiles affichées comme du texte,
+recherche, filtre marchand et export CSV inchangés.
+
+```
+NODE_PATH=/tmp/jsdom/node_modules node tests/transactions-ui.js
+```
