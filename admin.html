@@ -75,6 +75,13 @@
     .tx-pager .pager-btn { padding:5px 14px; border-radius:20px; font-size:12px; cursor:pointer; border:1px solid var(--border-strong); background:#fff; color:var(--blue); font-family:var(--sans); }
     .tx-pager .pager-btn:disabled { color:var(--muted); cursor:default; opacity:.5; }
     .tx-pager .pager-warn { color:var(--warning); }
+    .err-trigger { cursor:help; }
+    .err-trigger:focus { outline:2px solid var(--blue); outline-offset:2px; }
+    #err-pop { position:fixed; z-index:1000; display:none; max-width:360px; min-width:200px; padding:10px 12px; background:#fff; border:1px solid var(--border-strong); border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,.14); font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+    #err-pop .err-code { font-family:var(--mono); font-weight:600; color:var(--danger); user-select:text; }
+    #err-pop .err-msg { margin-top:4px; color:var(--text, #222); user-select:text; }
+    #err-pop .err-none { color:var(--muted); }
+    #err-pop .err-copy { margin-top:8px; padding:4px 12px; border-radius:20px; font-size:11px; cursor:pointer; border:1px solid var(--border-strong); background:#fff; color:var(--blue); font-family:var(--sans); }
 
     /* BADGES */
     .badge { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:500; padding:3px 9px; border-radius:20px; }
@@ -786,10 +793,12 @@
 
   function renderTransactions(txs) {
     if (txs.length === 0) {
+      hideErrPop();
       document.getElementById('tx-table-body').innerHTML = '<div class="empty">Aucune transaction</div>';
       return;
     }
 
+    hideErrPop();   // une bulle ouverte ne doit pas rester sur une ligne qui n'existe plus
     txFiltered = txs;
     const pages = Math.max(1, Math.ceil(txs.length / TX_PAGE_SIZE));
     txPage = Math.min(Math.max(1, txPage), pages);
@@ -799,9 +808,9 @@
     const rows = shown.map(tx => {
       const statusBadge = tx.status === 'COMPLETED'
         ? `<span class="badge active">${tx.status}</span>`
-        : tx.status === 'FAILED'
-          ? `<span class="badge" style="background:var(--danger-bg);color:var(--danger)">${tx.status}</span>
-             ${tx.failureCode ? `<div style="font-size:10px;color:var(--danger);margin-top:3px;font-family:monospace">${esc(tx.failureCode)}</div>` : ''}`
+        : (tx.status === 'FAILED' || tx.failureCode || tx.failureMessage)
+          // Statut seul ; l'erreur (code + message) apparaît dans une bulle au survol, avec un bouton « Copier »
+          ? `<span class="badge err-trigger" tabindex="0" data-err-code="${esc(tx.failureCode || '')}" data-err-msg="${esc(tx.failureMessage || '')}" style="background:var(--danger-bg);color:var(--danger)">${esc(tx.status)}</span>`
           : `<span class="badge ${tx.status === 'INITIATED' ? '' : 'pending'}">${tx.status}</span>`;
       const isDeposit = tx.type === 'deposit';
       const when = new Date(tx.createdAt);
@@ -851,19 +860,79 @@
 
   // Un clic sur l'ID court copie l'ID complet (celui qu'on compare avec pawaPay)
   function copyTxId(el) {
-    const id = el.dataset.id || '';
     const before = el.textContent;
-    const done = () => { el.textContent = 'Copié ✓'; setTimeout(() => { el.textContent = before; }, 1200); };
+    copyText(el.dataset.id || '', () => { el.textContent = 'Copié ✓'; setTimeout(() => { el.textContent = before; }, 1200); });
+  }
+
+  // Copie dans le presse-papiers (repli par une zone de texte cachée si le navigateur refuse) ; `done` est appelé si la copie a réussi
+  function copyText(text, done) {
     const fallback = () => {
       const t = document.createElement('textarea');
-      t.value = id; t.style.position = 'fixed'; t.style.opacity = '0';
+      t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
       document.body.appendChild(t); t.select();
       try { if (document.execCommand('copy')) done(); } catch (_) { /* rien à faire */ }
       document.body.removeChild(t);
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(id).then(done, fallback);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
     else fallback();
   }
+
+  // ── Erreur d'une transaction : bulle au survol (code + message complet) avec un bouton « Copier » ──
+  let errPopEl = null; let errHideTimer = null;
+
+  function getErrPop() {
+    if (errPopEl) return errPopEl;
+    errPopEl = document.createElement('div');
+    errPopEl.id = 'err-pop';
+    errPopEl.addEventListener('mouseenter', () => clearTimeout(errHideTimer));   // la souris peut aller dans la bulle (pour copier ou sélectionner)
+    errPopEl.addEventListener('mouseleave', scheduleHideErrPop);
+    document.body.appendChild(errPopEl);
+    return errPopEl;
+  }
+
+  function showErrPop(trigger) {
+    clearTimeout(errHideTimer);
+    const code = trigger.dataset.errCode || '';
+    const msg = trigger.dataset.errMsg || '';
+    const pop = getErrPop();
+    pop.textContent = '';   // tout le contenu est posé en TEXTE (jamais en HTML) : l'erreur vient de l'opérateur
+    if (code || msg) {
+      if (code) { const c = document.createElement('div'); c.className = 'err-code'; c.textContent = code; pop.appendChild(c); }
+      if (msg) { const m = document.createElement('div'); m.className = 'err-msg'; m.textContent = msg; pop.appendChild(m); }
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'err-copy'; b.textContent = 'Copier';
+      b.addEventListener('click', () => copyText([code, msg].filter(Boolean).join(' — '), () => { b.textContent = 'Copié ✓'; setTimeout(() => { b.textContent = 'Copier'; }, 1200); }));
+      pop.appendChild(b);
+    } else {
+      const n = document.createElement('div'); n.className = 'err-none'; n.textContent = 'Aucun détail d\'erreur enregistré'; pop.appendChild(n);
+    }
+    pop.style.display = 'block';
+    // Position : sous le statut, ou au-dessus s'il n'y a pas la place ; jamais hors de l'écran
+    const r = trigger.getBoundingClientRect();
+    const w = pop.offsetWidth; const h = pop.offsetHeight;
+    const top = (r.bottom + 6 + h > window.innerHeight && r.top - 6 - h > 0) ? r.top - 6 - h : r.bottom + 6;
+    pop.style.top = Math.max(4, top) + 'px';
+    pop.style.left = Math.max(4, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  }
+
+  function hideErrPop() {
+    clearTimeout(errHideTimer);
+    if (errPopEl) errPopEl.style.display = 'none';
+  }
+  function scheduleHideErrPop() { clearTimeout(errHideTimer); errHideTimer = setTimeout(hideErrPop, 250); }
+
+  (function wireErrPop() {
+    const body = document.getElementById('tx-table-body');
+    const trig = (e) => (e.target && e.target.closest ? e.target.closest('.err-trigger') : null);
+    body.addEventListener('mouseover', (e) => { const t = trig(e); if (t) showErrPop(t); });
+    body.addEventListener('mouseout', (e) => { if (trig(e)) scheduleHideErrPop(); });
+    body.addEventListener('focusin', (e) => { const t = trig(e); if (t) showErrPop(t); });
+    body.addEventListener('focusout', (e) => { if (trig(e)) scheduleHideErrPop(); });
+    body.addEventListener('click', (e) => { const t = trig(e); if (t) showErrPop(t); });   // écran tactile : pas de survol
+    document.addEventListener('click', (e) => { if (!(e.target.closest && (e.target.closest('.err-trigger') || e.target.closest('#err-pop')))) hideErrPop(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideErrPop(); });
+    window.addEventListener('scroll', hideErrPop, true);
+  })();
 
   async function updateFees(merchantId) {
     const depositFeePercent = parseFloat(document.getElementById('fee-deposit').value);

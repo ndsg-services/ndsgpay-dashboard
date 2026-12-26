@@ -179,6 +179,9 @@ payout, ID court dont le clic copie l'ID complet (presse-papiers, repli, refus),
 recherche, filtre marchand et export CSV inchangés ; pagination : 50 lignes par page, compteur « 1 à 50 sur 375 » au-dessus et au-dessous,
 Précédent / Suivant, retour page 1 à chaque filtre ou chargement, page hors bornes ramenée, avertissement quand la limite de 500
 par type est atteinte, export CSV de toutes les lignes.
+Erreur d'une transaction : le statut seul dans le tableau ; au survol (ou au clavier, ou au toucher) une bulle montre le code ET le message
+complet, avec un bouton « Copier » (« CODE — message ») ; la bulle reste ouverte quand la souris y entre, se ferme à Échap, au clic ailleurs,
+au défilement et à chaque nouveau rendu, s'ouvre au-dessus près du bas de l'écran, affiche tout en TEXTE (erreurs hostiles).
 
 ```
 NODE_PATH=/tmp/jsdom/node_modules node tests/transactions-ui.js

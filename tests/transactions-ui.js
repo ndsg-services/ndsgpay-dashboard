@@ -4,6 +4,7 @@
 //  C. ID : version courte affichée, ID complet au clic (presse-papiers, ou repli), retour au texte d'origine
 //  D. Données hostiles (nom, e-mail, ID, numéro) : affichées comme du texte, jamais comme du HTML ; l'ID complet reste intact
 //  E. Recherche (ID ou numéro), filtre marchand et export CSV : inchangés
+//  G. Erreur d'une transaction : le statut seul dans le tableau ; code + message complet dans une bulle au survol, avec un bouton « Copier »
 //  F. Pagination : 50 lignes par page, compteur « 1 à 50 sur 375 », Précédent / Suivant, retour page 1 au filtre, limite de 500 signalée
 const { JSDOM, VirtualConsole } = require('jsdom');          // npm i jsdom (voir tests/README.md)
 const fs = require('fs'); const path = require('path');
@@ -53,7 +54,7 @@ async function page(transactions, { clipboard } = {}) {
   check('dépôt : montant « + 1 500 XAF » en vert', norm(cells(r1)[3].textContent) === '+ 1 500 XAF' && /var\(--success\)/.test(cells(r1)[3].getAttribute('style')) && cells(r1)[3].classList.contains('tx-in'), [cells(r1)[3].textContent, cells(r1)[3].getAttribute('style')]);
   check('payout : montant « − 2 000 XAF » en rouge', norm(cells(r2)[3].textContent) === '− 2 000 XAF' && /var\(--danger\)/.test(cells(r2)[3].getAttribute('style')) && cells(r2)[3].classList.contains('tx-out'), [cells(r2)[3].textContent, cells(r2)[3].getAttribute('style')]);
   check('devise du montant respectée (USD)', norm(cells(r3)[3].textContent) === '+ 300 USD', cells(r3)[3].textContent);
-  check('statut : réussie / échec avec son code / en cours', /COMPLETED/.test(cells(r1)[4].textContent) && /FAILED/.test(cells(r2)[4].textContent) && /BALANCE_INSUFFICIENT/.test(cells(r2)[4].textContent) && /INITIATED/.test(cells(r3)[4].textContent), cells(r2)[4].textContent);
+  check('statut : réussie / échec (le STATUT SEUL, sans le code d\'erreur dessous) / en cours', /COMPLETED/.test(cells(r1)[4].textContent) && cells(r2)[4].textContent.trim() === 'FAILED' && /INITIATED/.test(cells(r3)[4].textContent), cells(r2)[4].textContent);
   check('opérateur et numéro', cells(r2)[5].textContent === 'MOOV_GAB' && cells(r2)[6].textContent === '24162709401');
   const nodate = tx({ createdAt: undefined, amount: 0, currency: undefined, merchant: undefined, txId: undefined });
   let q = await page([nodate]); check('transaction incomplète (sans date, marchand, ID, devise) : pas d\'erreur, devise XAF par défaut, « — » pour le marchand', q.errors.length === 0 && q.rows().length === 1 && /—/.test(q.rows()[0].querySelectorAll('td')[1].textContent) && /XAF/.test(q.rows()[0].querySelectorAll('td')[3].textContent), [q.errors, q.body().slice(0, 200)]);
@@ -145,6 +146,82 @@ async function page(transactions, { clipboard } = {}) {
   q = await page(D499); check('499 dépôts : pas d\'avertissement', !/Limite de 500/.test(q.body()));
   q = await page(BIG); const copiedF = []; q.win.navigator.clipboard && 0; check('page suivante : l\'ID court copiable et la couleur des montants fonctionnent toujours', (q.win.goTxPage(2), q.rows()[0].querySelector('.tx-id').dataset.id === BIG[50].txId && /tx-(in|out)/.test(q.rows()[0].querySelectorAll('td')[3].className)));
   const csvSrc = HTML.slice(HTML.indexOf('function exportCSV'), HTML.indexOf('function renderTransactions')); check('export CSV : exporte TOUTES les lignes (pas seulement la page affichée)', /allTransactions/.test(csvSrc) && !/txPage|TX_PAGE_SIZE|txFiltered/.test(csvSrc));
+
+  group('G. Erreur au survol du statut : bulle avec code, message complet et bouton « Copier »');
+  const LONG = 'The customer does not have enough funds to complete the payment. ' + 'Détail opérateur '.repeat(30);
+  const E1 = tx({ txId: 'e1-' + 'a'.repeat(30), status: 'FAILED', failureCode: 'INSUFFICIENT_BALANCE', failureMessage: LONG });
+  const E2 = tx({ txId: 'e2-' + 'b'.repeat(30), status: 'FAILED', failureCode: 'OTHER_ERROR', failureMessage: null });
+  const E3 = tx({ txId: 'e3-' + 'c'.repeat(30), status: 'FAILED', failureCode: null, failureMessage: 'Message seul' });
+  const E4 = tx({ txId: 'e4-' + 'd'.repeat(30), status: 'FAILED', failureCode: null, failureMessage: null });
+  const E5 = tx({ txId: 'e5-' + 'e'.repeat(30), status: 'COMPLETED' });
+  const E6 = tx({ txId: 'e6-' + 'f'.repeat(30), status: 'INITIATED' });
+  const copiedG = []; const timers = new Map(); let tid = 0;
+  const startG = async (data) => { const pp = await page(data, { clipboard: { writeText: (t) => { copiedG.push(t); return Promise.resolve(); } } }); timers.clear(); pp.win.setTimeout = (f) => { timers.set(++tid, f); return tid; }; pp.win.clearTimeout = (i) => { timers.delete(i); }; return pp; };
+  const runTimers = () => { const fs2 = [...timers.values()]; timers.clear(); fs2.forEach((f) => f()); };
+  const ev = (pp, el, type, init = {}) => el.dispatchEvent(new pp.win[type === 'focusin' || type === 'focusout' ? 'FocusEvent' : type === 'keydown' ? 'KeyboardEvent' : 'MouseEvent'](type, { bubbles: true, ...init }));
+  p = await startG([E1, E2, E3, E4, E5, E6]);
+  const trig = (i) => p.rows()[i].querySelector('.err-trigger'); const pop = () => p.doc.getElementById('err-pop'); const visible = () => !!pop() && pop().style.display === 'block';
+  check('le tableau n\'affiche que le STATUT « FAILED » : ni code ni message visibles', [0, 1, 2, 3].every((i) => p.rows()[i].querySelectorAll('td')[4].textContent.trim() === 'FAILED') && !/INSUFFICIENT_BALANCE|OTHER_ERROR|enough funds/.test(p.doc.querySelector('#tx-table-body table').textContent));
+  check('transactions réussie ou en cours : aucun déclencheur de bulle', !p.rows()[4].querySelector('.err-trigger') && !p.rows()[5].querySelector('.err-trigger'));
+  check('déclencheur : atteignable au clavier (tabindex), code et message complets dans ses attributs', trig(0).tabIndex === 0 && trig(0).dataset.errCode === 'INSUFFICIENT_BALANCE' && trig(0).dataset.errMsg === LONG);
+  check('avant tout survol : aucune bulle visible', !visible());
+  ev(p, trig(0), 'mouseover');
+  check('survol : la bulle s\'ouvre avec le CODE', visible() && pop().querySelector('.err-code').textContent === 'INSUFFICIENT_BALANCE');
+  check('survol : le MESSAGE COMPLET est là, sans coupure (même long)', pop().querySelector('.err-msg').textContent === LONG && LONG.length > 500);
+  check('la bulle est posée sur la page (pas dans le tableau : rien ne la coupe) et porte un bouton « Copier »', pop().parentNode === p.doc.body && !p.doc.querySelector('#tx-table-body #err-pop') && pop().querySelector('button.err-copy').textContent === 'Copier' && pop().querySelector('button.err-copy').type === 'button');
+  const css = HTML.slice(HTML.indexOf('#err-pop {'), HTML.indexOf('#err-pop {') + 400);
+  check('style : position fixe, largeur limitée, longs textes qui passent à la ligne', /position:fixed/.test(css) && /max-width:\d+px/.test(css) && /overflow-wrap:anywhere/.test(css), css.slice(0, 200));
+  ev(p, trig(1), 'mouseover');
+  check('code seul : pas de ligne de message, bouton présent', pop().querySelector('.err-code').textContent === 'OTHER_ERROR' && !pop().querySelector('.err-msg') && !!pop().querySelector('.err-copy'));
+  ev(p, trig(2), 'mouseover');
+  check('message seul : pas de ligne de code, bouton présent', !pop().querySelector('.err-code') && pop().querySelector('.err-msg').textContent === 'Message seul' && !!pop().querySelector('.err-copy'));
+  ev(p, trig(3), 'mouseover');
+  check('aucune erreur enregistrée : « Aucun détail d\'erreur enregistré », pas de bouton', /Aucun détail d'erreur enregistré/.test(pop().textContent) && !pop().querySelector('.err-copy'));
+  ev(p, trig(0), 'mouseover');
+  check('une seule bulle à la fois : passer d\'un statut à l\'autre remplace le contenu', p.doc.querySelectorAll('#err-pop').length === 1 && pop().querySelector('.err-code').textContent === 'INSUFFICIENT_BALANCE' && pop().querySelectorAll('.err-code').length === 1);
+  // sortie de la souris : délai, pour pouvoir aller dans la bulle
+  timers.clear(); ev(p, trig(0), 'mouseout');
+  check('la souris quitte le statut : la bulle reste le temps de rejoindre la bulle (fermeture différée)', visible() && timers.size === 1);
+  ev(p, pop(), 'mouseenter'); runTimers();
+  check('la souris est entrée dans la bulle : elle reste ouverte', visible());
+  ev(p, pop(), 'mouseleave'); check('la souris quitte la bulle : fermeture programmée', visible() && timers.size === 1); runTimers();
+  check('puis la bulle se ferme', !visible());
+  // copie
+  ev(p, trig(0), 'mouseover'); copiedG.length = 0; pop().querySelector('.err-copy').click(); await flush();
+  check('« Copier » : copie « CODE — message complet »', copiedG.length === 1 && copiedG[0] === 'INSUFFICIENT_BALANCE — ' + LONG, copiedG.map((x) => x.slice(0, 60)));
+  check('le bouton affiche « Copié ✓ » puis redevient « Copier »', pop().querySelector('.err-copy').textContent === 'Copié ✓' && (timers.size > 0) && (runTimers(), true) && pop().querySelector('.err-copy').textContent === 'Copier');
+  ev(p, trig(1), 'mouseover'); copiedG.length = 0; pop().querySelector('.err-copy').click(); await flush(); const c1 = copiedG[0];
+  ev(p, trig(2), 'mouseover'); pop().querySelector('.err-copy').click(); await flush();
+  check('code seul : « OTHER_ERROR » ; message seul : le message (sans tiret ni vide)', c1 === 'OTHER_ERROR' && copiedG[1] === 'Message seul', copiedG);
+  const fbG = []; p = await startG([E1]); p.win.navigator.clipboard && Object.defineProperty(p.win.navigator, 'clipboard', { value: undefined, configurable: true });
+  p.doc.execCommand = () => { const t = p.doc.querySelector('textarea'); fbG.push(t && t.value); return true; }; ev(p, p.rows()[0].querySelector('.err-trigger'), 'mouseover'); p.doc.getElementById('err-pop').querySelector('.err-copy').click(); await flush();
+  check('navigateur sans presse-papiers moderne : repli par zone de texte, même contenu, zone retirée ensuite', fbG.length === 1 && fbG[0] === 'INSUFFICIENT_BALANCE — ' + LONG && !p.doc.querySelector('textarea'));
+  // fermetures
+  p = await startG([E1, E5]); ev(p, p.rows()[0].querySelector('.err-trigger'), 'mouseover');
+  ev(p, p.doc, 'keydown', { key: 'Escape' }); check('touche Échap : la bulle se ferme', !p.doc.getElementById('err-pop') || p.doc.getElementById('err-pop').style.display === 'none');
+  ev(p, p.rows()[0].querySelector('.err-trigger'), 'click'); check('clic sur le statut (écran tactile, sans survol) : la bulle s\'ouvre', p.doc.getElementById('err-pop').style.display === 'block');
+  p.doc.getElementById('err-pop').querySelector('.err-code').click(); check('clic DANS la bulle : elle reste ouverte', p.doc.getElementById('err-pop').style.display === 'block');
+  p.rows()[1].querySelectorAll('td')[0].click(); check('clic ailleurs sur la page : la bulle se ferme', p.doc.getElementById('err-pop').style.display === 'none');
+  ev(p, p.rows()[0].querySelector('.err-trigger'), 'focusin'); check('clavier (focus sur le statut) : la bulle s\'ouvre', p.doc.getElementById('err-pop').style.display === 'block');
+  timers.clear(); ev(p, p.rows()[0].querySelector('.err-trigger'), 'focusout'); runTimers(); check('le focus part : la bulle se ferme', p.doc.getElementById('err-pop').style.display === 'none');
+  ev(p, p.rows()[0].querySelector('.err-trigger'), 'mouseover'); p.win.applyFilters(); check('nouvelle recherche ou nouveau filtre : la bulle se ferme', p.doc.getElementById('err-pop').style.display === 'none');
+  ev(p, p.rows()[0].querySelector('.err-trigger'), 'mouseover'); p.win.goTxPage(1); check('changement de page : la bulle se ferme', p.doc.getElementById('err-pop').style.display === 'none');
+  ev(p, p.rows()[0].querySelector('.err-trigger'), 'mouseover'); p.doc.dispatchEvent(new p.win.Event('scroll')); p.win.dispatchEvent(new p.win.Event('scroll')); check('défilement de la page : la bulle se ferme', p.doc.getElementById('err-pop').style.display === 'none');
+  // position
+  p = await startG([E1]); const tr0 = p.rows()[0].querySelector('.err-trigger'); ev(p, tr0, 'mouseover'); const P = p.doc.getElementById('err-pop');
+  Object.defineProperty(P, 'offsetHeight', { get: () => 200 }); Object.defineProperty(P, 'offsetWidth', { get: () => 300 });
+  const place = (rect) => { tr0.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, ...rect }); ev(p, tr0, 'mouseover'); return [P.style.top, P.style.left]; };
+  check('assez de place en dessous : la bulle s\'ouvre sous le statut', JSON.stringify(place({ top: 80, bottom: 100, left: 50 })) === JSON.stringify(['106px', '50px']));
+  check('statut en bas de l\'écran : la bulle s\'ouvre AU-DESSUS', JSON.stringify(place({ top: 700, bottom: 720, left: 50 })) === JSON.stringify(['494px', '50px']), place({ top: 700, bottom: 720, left: 50 }));
+  check('statut près du bord droit : la bulle reste dans l\'écran', place({ top: 80, bottom: 100, left: 900 })[1] === (p.win.innerWidth - 300 - 8) + 'px');
+  // données hostiles
+  const EV = tx({ txId: 'ev-' + 'z'.repeat(30), status: 'FAILED', failureCode: '"><img src=x onerror=alert(1)>', failureMessage: "<script>alert(2)</script> l'opérateur dit \"non\" <b>gras</b>" });
+  p = await startG([EV]); const th = p.rows()[0].querySelector('.err-trigger'); ev(p, th, 'mouseover');
+  check('erreur hostile : affichée comme TEXTE, aucune balise injectée (ni dans la bulle ni dans le tableau)', !p.doc.querySelector('#err-pop img, #err-pop script, #err-pop b, #tx-table-body img, #tx-table-body script') && p.doc.getElementById('err-pop').textContent.includes('<img src=x onerror=alert(1)>') && p.doc.getElementById('err-pop').textContent.includes('<b>gras</b>'), p.doc.getElementById('err-pop').innerHTML.slice(0, 200));
+  check('guillemets et apostrophes : attributs intacts (texte identique à l\'original)', th.dataset.errCode === EV.failureCode && th.dataset.errMsg === EV.failureMessage && p.rows()[0].querySelectorAll('td').length === 8);
+  copiedG.length = 0; p.doc.getElementById('err-pop').querySelector('.err-copy').click(); await flush();
+  check('copie d\'une erreur hostile : le texte exact, rien d\'interprété', copiedG[0] === EV.failureCode + ' — ' + EV.failureMessage && p.errors.length === 0, [copiedG, p.errors]);
+  check('l\'export CSV garde le code ET le message d\'erreur dans leurs colonnes', /Code erreur', 'Message erreur'/.test(csvSrc));
 
   for (const g of groups) log(`${g.fails.length ? '✗' : '✓'} ${g.n.padEnd(66)} ${g.pass} réussis${g.fails.length ? ', ' + g.fails.length + ' ÉCHEC(S)' : ''}`);
   log(`\n${ok} / ${total} vérifications réussies`);
