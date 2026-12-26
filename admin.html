@@ -853,9 +853,7 @@
 
   function goTxPage(n) {
     txPage = Number(n) || 1;
-    renderTransactions(txFiltered);
-    const el = document.getElementById('panel-transactions');
-    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+    renderTransactions(txFiltered);   // aucun défilement automatique : la page reste exactement où elle est
   }
 
   // Un clic sur l'ID court copie l'ID complet (celui qu'on compare avec pawaPay)

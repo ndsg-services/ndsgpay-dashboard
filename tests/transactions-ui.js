@@ -118,6 +118,11 @@ async function page(transactions, { clipboard } = {}) {
   btn(p, 'Suivant', 1).click(); await flush();   // le bouton du BAS fonctionne aussi
   check('bouton du bas : page 3', counts(p)[0] === '101 à 150 sur 375' && /Page 3 \/ 8/.test(p.doc.querySelector('.tx-pager').textContent));
   btn(p, 'Précédent').click(); await flush(); check('Précédent : retour page 2', counts(p)[0] === '51 à 100 sur 375');
+  // Aucun saut de page : ni scrollIntoView ni scrollTo, ni en haut ni en bas
+  let jumps = 0; p.win.Element.prototype.scrollIntoView = () => { jumps++; }; p.win.scrollTo = () => { jumps++; }; p.win.scroll = () => { jumps++; };
+  btn(p, 'Suivant').click(); await flush(); btn(p, 'Précédent', 1).click(); await flush(); btn(p, 'Suivant', 1).click(); await flush(); p.win.goTxPage(1); await flush(); p.win.goTxPage(2); await flush();
+  check('changer de page (boutons du haut, du bas, ou directement) ne fait AUCUN défilement : la page reste où elle est', jumps === 0 && counts(p)[0] === '51 à 100 sur 375', jumps);
+  check('aucun appel de défilement dans le code de la page', !/scrollIntoView|scrollTo\(|window\.scroll\(/.test(HTML.replace(/window\.addEventListener\('scroll'/g, '')), (HTML.match(/scrollIntoView|scrollTo\(/g) || []).length);
   p.win.goTxPage(8); await flush();
   check('dernière page : 25 lignes, « 351 à 375 sur 375 », Suivant désactivé', p.rows().length === 25 && counts(p)[0] === '351 à 375 sur 375' && btn(p, 'Suivant').disabled === true && btn(p, 'Précédent').disabled === false, [p.rows().length, counts(p)]);
   check('dernière page : la toute dernière transaction est bien là', ids(p).pop() === BIG[374].txId);
