@@ -204,9 +204,9 @@
       <div class="table-card">
         <div class="table-header" style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow-x:auto">
           <div class="table-title" style="white-space:nowrap;flex-shrink:0">Toutes les transactions</div>
-          <div style="position:relative;width:170px;flex-shrink:0">
+          <div style="position:relative;width:200px;flex-shrink:0">
             <input type="text" id="tx-search" autocomplete="off"
-              placeholder="ID ou numéro..."
+              placeholder="ID, numéro ou marchand..."
               autocomplete="off"
               oninput="applyFilters()"
               style="width:100%;padding:5px 10px 5px 26px;border:1px solid var(--border-strong);border-radius:8px;font-size:11px;font-family:var(--sans);outline:none;background:#fff" />
@@ -712,11 +712,13 @@
       filtered = filtered.filter(tx => tx.merchant?.name === merchantFilter);
     }
 
-    // Filtre recherche — ID transaction ou numéro de téléphone
+    // Filtre recherche — ID transaction, numéro de téléphone, nom ou e-mail du marchand
     if (searchVal) {
       filtered = filtered.filter(tx =>
         (tx.txId || '').toLowerCase().includes(searchVal) ||
-        (tx.msisdn || '').toLowerCase().includes(searchVal)
+        (tx.msisdn || '').toLowerCase().includes(searchVal) ||
+        (tx.merchant?.name || '').toLowerCase().includes(searchVal) ||
+        (tx.merchant?.email || '').toLowerCase().includes(searchVal)
       );
     }
 

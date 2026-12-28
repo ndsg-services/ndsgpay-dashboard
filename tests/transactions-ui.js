@@ -3,7 +3,7 @@
 //  B. Contenu des cellules : date et heure sur deux lignes, montant vert (+) pour un dépôt et rouge (−) pour un payout, statut et code d'échec
 //  C. ID : version courte affichée, ID complet au clic (presse-papiers, ou repli), retour au texte d'origine
 //  D. Données hostiles (nom, e-mail, ID, numéro) : affichées comme du texte, jamais comme du HTML ; l'ID complet reste intact
-//  E. Recherche (ID ou numéro), filtre marchand et export CSV : inchangés
+//  E. Recherche (ID, numéro, nom ou e-mail du marchand), filtre marchand et export CSV
 //  G. Erreur d'une transaction : le statut seul dans le tableau ; code + message complet dans une bulle au survol, avec un bouton « Copier »
 //  F. Pagination : 50 lignes par page, compteur « 1 à 50 sur 375 », Précédent / Suivant, retour page 1 au filtre, limite de 500 signalée
 const { JSDOM, VirtualConsole } = require('jsdom');          // npm i jsdom (voir tests/README.md)
@@ -92,6 +92,12 @@ async function page(transactions, { clipboard } = {}) {
   p = await page(DATA); const setSearch = async (v) => { p.doc.getElementById('tx-search').value = v; p.win.applyFilters(); await flush(); };
   await setSearch('24162000000'); check('recherche par numéro : une ligne, compteur « 1 résultat »', p.rows().length === 1 && idBtn(p.rows()[0]).dataset.id === FULL2 && /1 résultat/.test(p.doc.getElementById('search-count').textContent), p.doc.getElementById('search-count').textContent);
   await setSearch('8F14E45F'); check('recherche par ID (début, sans tenir compte des majuscules)', p.rows().length === 1 && idBtn(p.rows()[0]).dataset.id === FULL1);
+  await setSearch('client deux'); check('recherche par nom de marchand (sans tenir compte des majuscules) : sa transaction seulement', p.rows().length === 1 && idBtn(p.rows()[0]).dataset.id === FULL2 && /1 résultat/.test(p.doc.getElementById('search-count').textContent), p.rows().length);
+  await setSearch('CLIENT UN'); check('recherche par nom de marchand : ses 2 transactions', p.rows().length === 2 && /2 résultats/.test(p.doc.getElementById('search-count').textContent), p.rows().length);
+  await setSearch('deux@client'); check('recherche par e-mail du marchand (début)', p.rows().length === 1 && idBtn(p.rows()[0]).dataset.id === FULL2, p.rows().length);
+  await setSearch('inconnu-zzz'); check('recherche sans résultat : aucune ligne', p.rows().length === 0 && /0 résultat/.test(p.doc.getElementById('search-count').textContent), p.doc.getElementById('search-count').textContent);
+  check('texte grisé de la recherche : « ID, numéro ou marchand... »', /placeholder="ID, numéro ou marchand\.\.\."/.test(HTML));
+  await setSearch('8F14E45F'); check('l\'ancienne recherche par ID fonctionne toujours avec les nouveaux critères', p.rows().length === 1 && idBtn(p.rows()[0]).dataset.id === FULL1);
   await setSearch(''); p.doc.getElementById('merchant-filter').value = 'Client Un'; p.win.applyFilters(); await flush();
   check('filtre marchand : ses 2 transactions', p.rows().length === 2 && /2 résultats/.test(p.doc.getElementById('search-count').textContent), p.rows().length);
   const opts = [...p.doc.querySelectorAll('#merchant-filter option')].map((o) => o.value); check('liste des marchands : « all » puis chaque marchand une fois', JSON.stringify(opts) === JSON.stringify(['all', 'Client Un', 'Client Deux']), opts);
